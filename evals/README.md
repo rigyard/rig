@@ -163,7 +163,7 @@ CLI flags:
 | `swerebench-tox-dev__tox-3683` | SWE-rebench task: a real bug fix in tox, graded by hidden fail-to-pass tests. Prompt plus one line that names `./run-tests` | a task of the public SWE-rebench benchmark, graded by its fail-to-pass tests. Not in the repo | hidden tests |
 | `swerebench-joke2k__django-environ-592` | SWE-rebench task: a real bug fix in django-environ, graded by hidden fail-to-pass tests. Prompt plus one line that names `./run-tests` | same as `swerebench-tox-dev__tox-3683` | hidden tests |
 
-The sha256 values are in `history.jsonl`. fx3, fx4b, fx5 and fx6 are in `fixtures/` with their primary graders. fx5 and fx6 are drafts, and each has one smoke run. [fixtures/README.md](./fixtures/README.md) says what each one plants and what its grader checks. The other fixtures and graders are not in the repo. The `rig-<commit>` and `swerebench-<instance>` fixtures are full checkouts of public repositories, and their graders are hidden tests.
+The sha256 values are in `history.jsonl`. fx3, fx4b, fx5 and fx6 are in `fixtures/` with their primary graders. fx5 and fx6 are drafts, and each has smoke runs. [fixtures/README.md](./fixtures/README.md) says what each one plants and what its grader checks. The other fixtures and graders are not in the repo. The `rig-<commit>` and `swerebench-<instance>` fixtures are full checkouts of public repositories, and their graders are hidden tests.
 
 ## Privacy gate and redaction
 
@@ -213,6 +213,7 @@ Runs recorded with the metric fields inline:
 | `2026-11-28-rule-bug-fix-callers-omp` | rule against none on fx3 and fx4b, omp 18.16.0 with tencent/hy4-flash through OpenRouter, 5 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. Each trial ran in a macOS sandbox, see the summary notes for the differences from the recorded runs. The history stores the model id that omp echoed, and the provider is openrouter |
 | `2026-11-28-draft-fixtures-deepseek` | draft fixtures fx5 and fx6, omp 19.2.1 with deepseek/deepseek-v4.1-flash through OpenRouter, 3 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. Two leaked trials were quarantined and rerun under a stricter sandbox, see the run notes |
 | `2026-11-28-draft-fixtures-haiku` | draft fixtures fx5 and fx6, Claude Code with claude-haiku-5-5 at effort medium, arms none and rule, 3 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. An organization instruction block showed in the canary check, see the run's deviations |
+| `2026-11-28-draft-fixtures-sonnet` | draft fixtures fx5 and fx6, Claude Code with claude-sonnet-5-5 at effort low, arms none and rule, 3 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. Same driver and caveats as the Haiku run |
 
 ## What pins each guarantee
 

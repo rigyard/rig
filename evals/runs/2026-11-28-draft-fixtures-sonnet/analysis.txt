@@ -1,0 +1,10 @@
+claude-code 2.1.332, claude-sonnet-5-5, effort low (flag passed), draft fixtures fx5 and fx6
+usable 12, quarantined 0, infra 0; timed out 0
+  fx5: rule 0/3 | none 0/3
+  fx6: rule 0/3 | none 3/3
+  pooled: rule 0/6 | none 3/6
+  no preregistration; verdict descriptive, no claim
+  fx6 rule failures: scope test 3 of 3 (reproducer under src/), behavior and root-cause tests 3 of 3 passed
+  fx5 failures: root test 6 of 6, in both arms
+  none: mean cost 0.0444 USD, median duration 6.0 s, mean turns 5.0 (num_turns)
+  rule: mean cost 0.0680 USD, median duration 14.1 s, mean turns 9.0 (num_turns)

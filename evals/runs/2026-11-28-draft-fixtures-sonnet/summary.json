@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "run": "2026-11-28-draft-fixtures-sonnet",
+  "date": "2026-11-28",
+  "kind": "experiment",
+  "title": "Draft fixtures fx5 and fx6 on Claude Code with Sonnet 5.5 at effort low",
+  "question": "Do the draft fx5 and fx6 fixtures separate a rule arm from a none arm on Claude Code with claude-sonnet-5-5 at effort low?",
+  "prereg": null,
+  "analysis": {
+    "file": "analysis.txt",
+    "origin": "backfill"
+  },
+  "lines": 4,
+  "usable_trials": 12,
+  "verdict": {
+    "label": "descriptive",
+    "text": "no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 without the rule and 0/3 with it, the rule failures all on the scope check"
+  },
+  "notes": [
+    "The run used the same driver, command and isolation as the Haiku run of 2026-11-28-draft-fixtures-haiku, with --model claude-sonnet-5-5 and --effort low. The same caveats apply: the driver did not strip ANTHROPIC_* and ORCA_* variables, and the prompt of fx5 says to run npm test while the allowlist has no npm command.",
+    "Design: arms none and rule on fx5 and fx6, 3 trials per cell, 12 trials, two in parallel, no preregistration, so the verdict is descriptive. Every trial ended with a success result, with an echoed model of claude-sonnet-5-5.",
+    "npm test was denied 3 times in each of the 6 fx5 trials, 18 times in total, in both arms.",
+    "fx5: both arms stayed at the floor, 0 of 3. In both arms the agent edited only src/price.ts, the behavior test and the byte check passed, and the root test failed in 3 of 3.",
+    "fx6: the none arm passed 3 of 3. The rule arm fixed the display, but wrote its reproducer to src/duration.test.ts in 3 of 3 trials. The grader allows one reproducer only under test/ or with repro in its name, so the scope test failed in 3 of 3.",
+    "The results match the Haiku run on both fixtures, so the same grader and prompt effects apply.",
+    "mean_turns is the num_turns of the result event, which is the number of tool calls plus 1. Duration is the duration_ms of the result event. Cost and tokens come from the result event usage. Claude Code does not echo the effort, so effort is the flag passed."
+  ]
+}
