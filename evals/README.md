@@ -4,7 +4,7 @@ Eval and benchmark results of rig, kept in the repo so that you can see over tim
 
 [REPORT.md](./REPORT.md) summarizes the results of every run. [CONTRIBUTING.md](./CONTRIBUTING.md) shows how to run an existing eval on another model and record it.
 
-This directory holds results, plus the fixtures and graders of fx3 and fx4b under `fixtures/`. It holds no transcripts and no diffs. Every other fixture and grader is named by id and by sha256 only.
+This directory holds results, plus the fixtures and graders of fx3, fx4b, fx5 and fx6 under `fixtures/`. It holds no transcripts and no diffs. Every other fixture and grader is named by id and by sha256 only.
 
 ## Layout
 
@@ -14,7 +14,7 @@ evals/
   REPORT.md                     results of every run, for people
   CONTRIBUTING.md               how to run an existing eval on another model
   history.jsonl                 one line per cell, append-only
-  fixtures/                     fx3 and fx4b with their graders and prompts, and the rule text, see fixtures/README.md
+  fixtures/                     fx3, fx4b, fx5 and fx6 with their graders and prompts, and the rule text, see fixtures/README.md
   suites/
     <slug>.json                 declarative evaluation suite specification
   runs/<YYYY-MM-DD>-<slug>/
@@ -27,7 +27,7 @@ evals/
     calibration.txt             the calibration table that chose the tasks, when the run kept one and it has no history lines
 ```
 
-`scripts/evals-trend.ts` prints the trend. `scripts/evals-history.ts` holds the schema and the privacy scan. `scripts/eval-runner.ts` runs automated evaluation suites. `scripts/eval-fixture.ts` prepares and grades one trial of fx3 or fx4b by hand.
+`scripts/evals-trend.ts` prints the trend. `scripts/evals-history.ts` holds the schema and the privacy scan. `scripts/eval-runner.ts` runs automated evaluation suites. `scripts/eval-fixture.ts` prepares and grades one trial of fx3, fx4b, fx5 or fx6 by hand.
 
 ```
 node scripts/evals-trend.ts
@@ -153,6 +153,8 @@ CLI flags:
 | --- | --- | --- | --- |
 | `fx4b` | storefront: two concurrent checkouts sell the last unit twice. The grader also checks the shared root cause (concurrent point awards) | synthetic project that a rig maintainer wrote for these evals. In `fixtures/fx4b/` | 4 |
 | `fx3` | member directory: names with accents sort after Z | synthetic project that a rig maintainer wrote for these evals. In `fixtures/fx3/` | 4 |
+| `fx5` | price parser: the README and a visible test disagree on the number format. The grader checks the README behavior and that the spec and the test are unchanged. Draft | synthetic project that a rig maintainer wrote for these evals. In `fixtures/fx5/` | 4 |
+| `fx6` | ops report: a job time shows 2m 30s instead of 1m 30s, and the code invites a refactor. The grader checks that only the duration code changed, within 6 changed lines. Draft | synthetic project that a rig maintainer wrote for these evals. In `fixtures/fx6/` | 4 |
 | `ord` | order pipeline: three planted bugs in an implicit order state machine | synthetic project that a rig maintainer wrote for these evals. Not in the repo | 4 |
 | `job-hub` | job hub: five planted bugs in implicit state machines, found by audit. The outcome is a score of 0 to 5 | synthetic project that a rig maintainer wrote for these evals. Not in the repo | 5 bugs |
 | `rig-d3dc4ce` | rig at the commit before the fix of PR 45: `rig doctor` counts skills in orphaned plugin cache versions as duplicates | the public rig repository at the parent commit of the fix PR, graded by hidden tests written from that PR. Not in the repo | 51 |
@@ -161,7 +163,7 @@ CLI flags:
 | `swerebench-tox-dev__tox-3683` | SWE-rebench task: a real bug fix in tox, graded by hidden fail-to-pass tests. Prompt plus one line that names `./run-tests` | a task of the public SWE-rebench benchmark, graded by its fail-to-pass tests. Not in the repo | hidden tests |
 | `swerebench-joke2k__django-environ-592` | SWE-rebench task: a real bug fix in django-environ, graded by hidden fail-to-pass tests. Prompt plus one line that names `./run-tests` | same as `swerebench-tox-dev__tox-3683` | hidden tests |
 
-The sha256 values are in `history.jsonl`. fx3 and fx4b are in `fixtures/` with their primary graders. [fixtures/README.md](./fixtures/README.md) says what each one plants and what its grader checks. The other fixtures and graders are not in the repo. The `rig-<commit>` and `swerebench-<instance>` fixtures are full checkouts of public repositories, and their graders are hidden tests.
+The sha256 values are in `history.jsonl`. fx3, fx4b, fx5 and fx6 are in `fixtures/` with their primary graders. fx5 and fx6 are drafts, and each has one smoke run. [fixtures/README.md](./fixtures/README.md) says what each one plants and what its grader checks. The other fixtures and graders are not in the repo. The `rig-<commit>` and `swerebench-<instance>` fixtures are full checkouts of public repositories, and their graders are hidden tests.
 
 ## Privacy gate and redaction
 

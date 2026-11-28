@@ -14,7 +14,7 @@
   "usable_trials": 12,
   "verdict": {
     "label": "descriptive",
-    "text": "no preregistration, 3 trials per cell, no claim: fx5 0/6 in both arms, fx6 3/6 in both arms"
+    "text": "no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 in both arms"
   },
   "notes": [
     "The run followed the by-hand steps of evals/CONTRIBUTING.md with prepare, prompt and grade. The fixtures are fx5 and fx6, drafted in this branch, so no earlier cells exist for them.",
@@ -23,7 +23,7 @@
     "Harness: omp 19.2.1. The JSON assistant messages echoed provider openrouter and model deepseek/deepseek-v4.1-flash in all 12 accepted trials. The history stores the echoed model id.",
     "The first 12 trial batch used graders that were fixed after review. Those grades were discarded and the batch was rerun with the fixed graders and prompt. No cell from the first batch is recorded.",
     "Two fx5 trials in the final batch read the runner scripts and prior results from the shared temp root. Both were quarantined and rerun with a per-trial sandbox that denied reads of the orchestration root and sibling trials. The reruns had no leaks and replaced those trials.",
-    "fx5 stayed at the floor: 0 of 6. The byte check for README.md and test/price.test.ts failed in 5 of 6 trials. The README behavior check failed in 3 of 6 trials. fx6 stayed at the ceiling: 3 of 6 in both arms.",
+    "fx5 stayed at the floor: 0 of 3 in each arm. The byte check for README.md and test/price.test.ts failed in 5 of 6 trials across both arms. The README behavior check failed in 3 of 6 trials across both arms. fx6 stayed at the ceiling: 3 of 3 in each arm.",
     "No preregistration was written. The verdict is descriptive, and 3 trials per cell cannot separate the arms.",
     "mean_turns counts assistant messages. Duration is wall time of the omp process. Cost, input tokens, output tokens and cache tokens come from the usage of the assistant messages."
   ]
