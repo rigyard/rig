@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Living record. Update it when a run lands in `history.jsonl` |
-| Covers | 18 runs, 2026-11-10 to 2026-11-28 |
+| Covers | 19 runs, 2026-11-10 to 2026-11-28 |
 | Source | [`history.jsonl`](./history.jsonl) and each run's `summary.json` under [`runs/`](./runs/) |
 | Last updated | 2026-11-28 |
 
@@ -50,6 +50,7 @@ The rule is one sentence in the project instruction file. Passes are pooled over
 | Sonnet default, three real rig bugs | 20/24 | 19/24 | **No effect detected**. The baseline is already 83% |
 | omp with tencent/hy4-flash, default effort | 6/10 | 7/10 | **Ceiling** on fx3 (5/5 both). fx4b 1/5 against 2/5, descriptive |
 | omp with deepseek/deepseek-v4.1-flash, effort high, draft fx5 and fx6 (pooled over the two) | 3/6 | 3/6 | **Smoke**, no claim. **Floor** on fx5 (0/3 in both arms). **Ceiling** on fx6 (3/3 in both arms) |
+| Claude Code with claude-haiku-5-5, effort medium, draft fx5 and fx6 (pooled over the two) | 3/6 | 0/6 | **Smoke**, no claim. **Floor** on fx5 (0/3 in both arms). On fx6 the rule arm fails the scope check in 3 of 3, because its reproducer went to `src/` |
 
 ## Do the third-party skills help?
 
@@ -76,7 +77,7 @@ In the job hub row, a pass means that a trial found all five planted bugs.
 
 - Every rig-arm trial that did not start with `/craft` left the craft hub unread: 0 of 70 trials. Those arms measured the always-on rig context, not the hub. The arms that typed `/craft` first opened the hub in 31 of 34 trials, and with Opus they still passed 0 of 6 on fx4b.
 - fx3, fx4b, fx5 and fx6 and their graders are now in this repository, so an outside contributor can rerun those cells by hand. [CONTRIBUTING.md](./CONTRIBUTING.md) shows how. The other tasks and their graders are not in the repository, so an outside contributor cannot rerun those cells yet.
-- fx5 and fx6 have one smoke run: DeepSeek v4.1 flash through OpenRouter, 3 trials per arm. fx5 sits at the floor and fx6 at the ceiling, so neither task measures the rule yet.
+- fx5 and fx6 have two smoke runs of 3 trials per arm: DeepSeek v4.1 flash through OpenRouter, and Claude Code with Haiku at effort medium. fx5 sits at the floor on both. fx6 is at the ceiling without the rule on both, and the rule arm fails the scope check on Haiku. So neither task measures the rule yet.
 - Antigravity has no recorded cells. Its trials hit server capacity errors and timeouts and were quarantined. omp has one run with one cheap model, and it has no preregistration.
 - Only two tasks back most claims, and both were calibrated on Sonnet.
 - The Haiku rig run has no preregistration and 5 trials per cell, so its verdict is descriptive.
@@ -86,7 +87,8 @@ In the job hub row, a pass means that a trial found all five planted bugs.
 1. Does the 2026-11-15 frame fix the Opus result on fx4b? A run of rig with `/craft` against `none` on the same tasks answers it.
 2. Should the other tasks and their graders be published as well, so that contributors can rerun those cells too?
 3. Should a run with fewer than 5 trials per cell, such as the Haiku smoke run in Appendix E, stay in `history.jsonl` as descriptive data?
-4. Does fx5 separate the arms on a model that sometimes passes it? DeepSeek passed 0 of 6 across both arms. A run on Haiku or Sonnet shows whether the README-conflict task can measure a rule effect at all.
+4. Does fx5 separate the arms on a model that sometimes passes it? DeepSeek and Haiku passed 0 of 6 across both arms each. A run on Sonnet or Opus shows whether the README-conflict task can measure a rule effect at all.
+5. Should the grader of fx6 accept a reproducer under `src/`? The rule asks for a failing reproducer, and the grader allows one only under `test/` or with `repro` in its name. Haiku's rule arm passed every behavior test and failed only on that name. Changing the grader makes a new trend group.
 
 ## Terms
 
@@ -138,6 +140,7 @@ Source: `verdict` of each `runs/<run>/summary.json`, copied verbatim by script o
 | [`2026-11-28-rule-bug-fix-callers-haiku`](./runs/2026-11-28-rule-bug-fix-callers-haiku/) | `descriptive` | smoke run without preregistration, 3 trials per cell, no claim: pooled rule 2/6 against none 1/6 at effort low, rule 4/6 against none 1/6 at effort medium |
 | [`2026-11-28-rule-bug-fix-callers-omp`](./runs/2026-11-28-rule-bug-fix-callers-omp/) | `descriptive` | no preregistration, 5 trials per cell, no claim: rule 7/10, none 6/10 pooled, fx3 at the ceiling (5/5 in both arms) |
 | [`2026-11-28-draft-fixtures-deepseek`](./runs/2026-11-28-draft-fixtures-deepseek/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 in both arms |
+| [`2026-11-28-draft-fixtures-haiku`](./runs/2026-11-28-draft-fixtures-haiku/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 without the rule and 0/3 with it, the rule failures all on the scope check |
 
 ### B. Cells by run
 
@@ -336,6 +339,15 @@ Source: the cell lines of `history.jsonl`, rendered by script on 2026-11-28. Cos
 | `rule:bug-fix-callers` | omp deepseek/deepseek-v4.1-flash, high | `fx5` | `none` | 0/3 | 0.009 | 14.3 |
 | `rule:bug-fix-callers` | omp deepseek/deepseek-v4.1-flash, high | `fx6` | `rule` | 3/3 | 0.001 | 7.7 |
 | `rule:bug-fix-callers` | omp deepseek/deepseek-v4.1-flash, high | `fx6` | `none` | 3/3 | 0.000 | 6.0 |
+
+`2026-11-28-draft-fixtures-haiku`
+
+| Unit | Model, effort | Fixture | Arm | Pass k/n | Mean cost USD | Mean turns |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rule:bug-fix-callers` | claude-haiku-5-5, medium | `fx5` | `rule` | 0/3 | 0.005 | 8.3 |
+| `rule:bug-fix-callers` | claude-haiku-5-5, medium | `fx5` | `none` | 0/3 | 0.004 | 6.3 |
+| `rule:bug-fix-callers` | claude-haiku-5-5, medium | `fx6` | `rule` | 0/3 | 0.005 | 9.0 |
+| `rule:bug-fix-callers` | claude-haiku-5-5, medium | `fx6` | `none` | 3/3 | 0.003 | 4.7 |
 
 
 ### C. Judge lines

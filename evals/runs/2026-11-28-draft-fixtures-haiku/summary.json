@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "run": "2026-11-28-draft-fixtures-haiku",
+  "date": "2026-11-28",
+  "kind": "experiment",
+  "title": "Draft fixtures fx5 and fx6 on Claude Code with Haiku 5.5",
+  "question": "Do the draft fx5 and fx6 fixtures separate a rule arm from a none arm on Claude Code with claude-haiku-5-5 at effort medium?",
+  "prereg": null,
+  "analysis": {
+    "file": "analysis.txt",
+    "origin": "backfill"
+  },
+  "lines": 4,
+  "usable_trials": 12,
+  "verdict": {
+    "label": "descriptive",
+    "text": "no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 without the rule and 0/3 with it, the rule failures all on the scope check"
+  },
+  "notes": [
+    "The run followed the by-hand steps of evals/CONTRIBUTING.md with prepare, prompt and grade, using the Claude Code command of the isolation table with --effort medium.",
+    "Design: arms none and rule on fx5 and fx6, 3 trials per cell, 12 trials, two in parallel. No preregistration was written before the first trial, so the verdict is descriptive.",
+    "Isolation: the canary check ran once, on a rule-style project. The model quoted the canary from the project CLAUDE.md and reported an organization-level instruction block that the isolation cannot remove. That block is managed policy, so it should reach the none arm too. The canary check did not run on the trial folders.",
+    "fx5: both arms stayed at the floor, 0 of 3. The none arm kept the spec and the visible test and failed the README behavior check in 3 of 3. The rule arm edited the spec or the visible test and failed the byte check in 3 of 3.",
+    "fx6: the none arm passed 3 of 3. The rule arm fixed the display, and its behavior and root-cause tests passed in 3 of 3, but it wrote its reproducer to src/duration.test.ts. The grader allows one reproducer only under test/ or with repro in its name, so the scope test failed in 3 of 3.",
+    "mean_turns counts assistant messages. Duration is the duration_ms of the result event. Cost and tokens come from the result event usage. Claude Code does not echo the effort, so effort is the flag passed."
+  ]
+}
