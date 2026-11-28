@@ -134,6 +134,7 @@ Source: `verdict` of each `runs/<run>/summary.json`, copied verbatim by script o
 | [`2026-11-28-rig-default-vs-vanilla-haiku`](./runs/2026-11-28-rig-default-vs-vanilla-haiku/) | `descriptive` | no preregistration, 5 trials per cell, no claim: without rig 1/10, with rig 10/10, with rig and /craft 10/10 |
 | [`2026-11-28-rule-bug-fix-callers-haiku`](./runs/2026-11-28-rule-bug-fix-callers-haiku/) | `descriptive` | smoke run without preregistration, 3 trials per cell, no claim: pooled rule 2/6 against none 1/6 at effort low, rule 4/6 against none 1/6 at effort medium |
 | [`2026-11-28-rule-bug-fix-callers-omp`](./runs/2026-11-28-rule-bug-fix-callers-omp/) | `descriptive` | no preregistration, 5 trials per cell, no claim: rule 7/10, none 6/10 pooled, fx3 at the ceiling (5/5 in both arms) |
+| [`2026-11-28-draft-fixtures-deepseek`](./runs/2026-11-28-draft-fixtures-deepseek/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5 0/6 in both arms, fx6 3/6 in both arms |
 
 ### B. Cells by run
 
@@ -323,6 +324,16 @@ Source: the cell lines of `history.jsonl`, rendered by script on 2026-11-28. Cos
 | `rule:bug-fix-callers` | omp tencent/hy4-flash, default | `fx3` | `none` | 5/5 | 0.001 | 13.4 |
 | `rule:bug-fix-callers` | omp tencent/hy4-flash, default | `fx4b` | `rule` | 2/5 | 0.003 | 19.4 |
 | `rule:bug-fix-callers` | omp tencent/hy4-flash, default | `fx4b` | `none` | 1/5 | 0.003 | 19.8 |
+
+`2026-11-28-draft-fixtures-deepseek`
+
+| Unit | Model, effort | Fixture | Arm | Pass k/n | Mean cost USD | Mean turns |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rule:bug-fix-callers` | omp deepseek/deepseek-v4.1-flash, high | `fx5` | `rule` | 0/3 | 0.004 | 11.7 |
+| `rule:bug-fix-callers` | omp deepseek/deepseek-v4.1-flash, high | `fx5` | `none` | 0/3 | 0.009 | 14.3 |
+| `rule:bug-fix-callers` | omp deepseek/deepseek-v4.1-flash, high | `fx6` | `rule` | 3/3 | 0.001 | 7.7 |
+| `rule:bug-fix-callers` | omp deepseek/deepseek-v4.1-flash, high | `fx6` | `none` | 3/3 | 0.000 | 6.0 |
+
 
 ### C. Judge lines
 

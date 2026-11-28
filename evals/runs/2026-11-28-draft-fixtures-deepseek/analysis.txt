@@ -1,0 +1,12 @@
+omp, deepseek/deepseek-v4.1-flash via openrouter, effort high, draft fixtures fx5 and fx6
+usable 12, quarantined 2, infra 0; timed out 0
+  fx5: rule 0/3 | none 0/3
+  fx6: rule 3/3 | none 3/3
+  pooled: rule 3/6 | none 3/6
+  no preregistration; verdict descriptive, no claim
+  model echo ['deepseek/deepseek-v4.1-flash'] in 12/12
+  hygiene: leaked trials 2, both quarantined and rerun; accepted trials with leaks 0
+  fx5 failed graders: spec and visible test bytes in 5/6, README behavior in 3/6
+  fx6: all 6 trials kept the fix to src/duration.ts within 6 changed lines
+  none: mean cost 0.0045 USD, median wall 26.5 s, mean assistant messages 10.2
+  rule: mean cost 0.0025 USD, median wall 33.5 s, mean assistant messages 9.7
