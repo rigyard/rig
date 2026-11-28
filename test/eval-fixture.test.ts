@@ -16,6 +16,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCRIPT = join(ROOT, "scripts", "eval-fixture.ts");
 const RULE = readFileSync(join(ROOT, "evals", "fixtures", "rule.txt"), "utf8");
 const FIXTURES = ["fx3", "fx4b"];
+const DRAFT_FIXTURES = ["fx5", "fx6"];
 const tmp = mkdtempSync(join(tmpdir(), "eval-fixture-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -45,7 +46,7 @@ describe("published fixtures", () => {
   });
 
   test("prompt prints one line", () => {
-    for (const fx of FIXTURES) {
+    for (const fx of [...FIXTURES, ...DRAFT_FIXTURES]) {
       const r = run("prompt", fx);
       assert.equal(r.status, 0, r.stderr);
       assert.match(r.stdout, /^[^\n]+\n$/);
@@ -134,7 +135,7 @@ describe("prepare", () => {
 });
 
 describe("grade", () => {
-  for (const fx of FIXTURES) {
+  for (const fx of [...FIXTURES, ...DRAFT_FIXTURES]) {
     test(`${fx}: an untouched fixture fails with every grader test parsed and no grader left behind`, () => {
       const dir = freshDir();
       assert.equal(run("prepare", fx, "none", dir).status, 0);
@@ -161,7 +162,7 @@ describe("grade", () => {
   });
 
   test("the expected test count of each fixture is 4", () => {
-    assert.deepEqual(EXPECTED_TESTS, { fx3: 4, fx4b: 4 });
+    assert.deepEqual(EXPECTED_TESTS, { fx3: 4, fx4b: 4, fx5: 4, fx6: 4 });
   });
 });
 
