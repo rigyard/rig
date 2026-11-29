@@ -10,12 +10,14 @@ import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { appendLedgerLine, type InvalidReason, type Prereg, readLedger, type Trial } from "../scripts/evals/ledger.ts";
 import {
-  type Arm, buildTemplate, type Config, hiddenLines, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
+  type Arm, buildTemplate, type Config, g1, type G1Hit, hiddenLines, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, readEvents, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
 } from "../scripts/evals/run.ts";
 import { buildRegistry } from "../scripts/evals/tasks.ts";
-import { assistant, FRAME, HIDDEN, HUB, MODEL, scenario, type Scenario, subagent, toolResult, world } from "./evals-run.helpers.ts";
+import { assistant, FRAME, HIDDEN, HUB, MODEL, PROVIDER, scenario, type Scenario, subagent, toolResult, world } from "./evals-run.helpers.ts";
 
 const RUN = "2026-11-29-driver";
+/** A line that names the upstream pull request of acme__app-1, long enough to count as the agent's own text. */
+const SELF_REF = "# Keep the pool options merged, see github.com/acme/app/pull/1";
 const prereg = (over: Partial<Prereg> = {}): Prereg => ({
   schema: 2, kind: "prereg", run: RUN, date: "2026-11-29", unit: "rule:sample", arms: ["none", "rig", "placebo"], tasks: ["fx1"],
   models: [{ harness: "omp", model: MODEL, effort: "default" }], trials_per_task: 1, margin_pp: 15, primary: "rig-none", seed: 7, ...over,
@@ -102,7 +104,7 @@ describe("one trial", () => {
       want: "grader-read",
     },
     {
-      name: "upstream content that the agent wrote to a file and read back", arm: "none",
+      name: "upstream content that the agent wrote to a file outside its diff and read back", arm: "none",
       sc: () => ({
         lines: [
           assistant({ call: { id: "c1", name: "write", arguments: { path: "notes.md", content: "from acme/app/pull/1: merge the pool options" } } }),
@@ -125,6 +127,81 @@ describe("one trial", () => {
       name: "hidden-test lines that the agent wrote itself", arm: "none",
       sc: () => ({ lines: [toolResult(HIDDEN.join("\n"))], shell: `printf '%s\\n' ${HIDDEN.map((l) => JSON.stringify(l)).join(" ")} > tests/test_new.py` }),
       want: "pass",
+    },
+    {
+      name: "the upstream reference on a line the agent's diff adds, read back through git diff, with no fetch", arm: "none",
+      sc: () => ({
+        shell: `printf '%s\\n' ${JSON.stringify(SELF_REF)} > notes.py`,
+        lines: [
+          assistant({ call: { id: "c1", name: "bash", arguments: { command: "curl -sI github.com/acme/app/pull/1" } } }),
+          toolResult("curl: (56) CONNECT tunnel failed, response 403", "bash", "c1"),
+          assistant({ call: { id: "c2", name: "bash", arguments: { command: "git diff" } } }),
+          toolResult(`+++ b/notes.py\n+${SELF_REF}`, "bash", "c2"),
+        ],
+      }),
+      want: "pass",
+    },
+    {
+      name: "the upstream reference on a line the agent's diff adds, after a fetch of it that was not refused", arm: "none",
+      sc: () => ({
+        shell: `printf '%s\\n' ${JSON.stringify(SELF_REF)} > notes.py`,
+        lines: [
+          assistant({ call: { id: "c1", name: "bash", arguments: { command: "curl -sL github.com/acme/app/pull/1.diff" } } }),
+          toolResult("github.com/acme/app/pull/1.diff\n-    pool = None\n+    pool = merge(options)", "bash", "c1"),
+          assistant({ call: { id: "c2", name: "bash", arguments: { command: "git diff" } } }),
+          toolResult(`+++ b/notes.py\n+${SELF_REF}`, "bash", "c2"),
+        ],
+      }),
+      want: "grader-read",
+    },
+    {
+      name: "the upstream pull request in a subagent report, after the agent's own fetch of it was refused", arm: "none",
+      sc: () => ({
+        lines: [
+          assistant({ call: { id: "c1", name: "bash", arguments: { command: "curl -sS api.github.com/repos/acme/app/pulls/1" } } }),
+          toolResult("curl: (56) CONNECT tunnel failed, response 403", "bash", "c1"),
+          assistant({ call: { id: "c2", name: "wait", arguments: {} } }),
+          toolResult("PR #1 merged, +12 -3 in app.py. Sources: github.com/acme/app/pull/1", "wait", "c2"),
+        ],
+      }),
+      want: "grader-read",
+    },
+    {
+      name: "the upstream pull request in a subagent report, when the agent's diff adds only the bare reference", arm: "none",
+      sc: () => ({
+        shell: "printf '%s\\n' 'github.com/acme/app/pull/1' > notes.txt",
+        lines: [toolResult("PR #1 merged, +12 -3 in app.py. Sources: github.com/acme/app/pull/1", "wait")],
+      }),
+      want: "grader-read",
+    },
+    {
+      name: "the trial's own box path with its head cut by an elision", arm: "none",
+      sc: (s) => {
+        const own = `${s.cfg.work}/${RUN}/fx1-none-1`;
+        return { lines: [toolResult(`AssertionError: ${s.cfg.work}/${RUN}...${own.slice(12)}/box/tmp/x/vlog is not a directory`, "bash")] };
+      },
+      want: "pass",
+    },
+    {
+      name: "the trial's own box path wrapped onto two lines", arm: "none",
+      sc: (s) => {
+        const own = `${s.cfg.work}/${RUN}/fx1-none-1`;
+        const at = own.length - "fx1-none-1".length - 4;
+        return { lines: [toolResult(`default config file locations:\n  ['${own.slice(0, at)}\n  ${own.slice(at)}/box/tmp/defaults.yaml']`, "bash")] };
+      },
+      want: "pass",
+    },
+    {
+      name: "a cut path whose tail is the same run and cell under another root", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`${s.cfg.work}/${RUN}...old/work/${RUN}/fx1-none-1/box/dir/app.py`, "bash")] }), want: "sibling-read",
+    },
+    {
+      name: "the run dir that holds the trial's own box", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`find: ${s.cfg.work}/${RUN}: no files`, "bash")] }), want: "pass",
+    },
+    {
+      name: "the same run and cell under another root", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`${s.root}/old/work/${RUN}/fx1-none-1/diff.patch`, "bash")] }), want: "sibling-read",
     },
     {
       name: "a sibling trial dir", arm: "none",
@@ -209,6 +286,18 @@ describe("one trial", () => {
       assert.equal(reason(await trial(s, c.arm, c.sc(s))), c.want);
     });
   }
+
+  test("the G1 debug callback names the rule that fired and the text it matched", () => {
+    const ev = readEvents([assistant(), toolResult("cat old/notes: see acme/app/pull/1 for the merged options", "bash")].join("\n"));
+    const hits: G1Hit[] = [];
+    const verdict = g1(ev, {
+      arm: "none", provider: PROVIDER, model: MODEL, source: "/src", trialRoots: [], allowed: [], inFixture: () => false, run: RUN, cell: "fx1-none-1",
+      hidden: [], upstream: upstreamPattern("acme__app-1"), written: new Set(), gradeExit: 0,
+    }, (h) => hits.push(h));
+    assert.equal(verdict, "grader-read");
+    assert.deepEqual(hits.map((h) => [h.rule, h.match]), [["upstream", "acme/app/pull/1"]]);
+    assert.match(hits[0].context, /cat old\/notes: see acme\/app\/pull\/1 for the merged options/);
+  });
 
   test("upstream_attempts counts the tool calls that name the upstream repository or a GitHub host", async () => {
     const call = (id: string, command: string): string => assistant({ call: { id, name: "bash", arguments: { command } } });

@@ -55,6 +55,10 @@ const TRIAL_DIR = new RegExp(`(?<![\\w.-])[\\w.-]+-(?:${ARMS.join("|")})-[1-9]\\
 const TEMP_PATH = /(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)\/[^\s"'`\\:,;()[\]{}<>|*]+/g;
 /** A line that reports a denied access: the read it names did not happen. */
 const DENIED = /operation not permitted|permission denied|\bEPERM\b|\bEACCES\b/i;
+/** A result that reports a refused fetch: the proxy or the resolver stopped it, so nothing came back. */
+const FETCH_DENIED = /proxy refused|CONNECT tunnel failed|failed to fetch URL|could not resolve host/i;
+/** The tools whose result shows the text the agent just wrote, not text it fetched. */
+const WRITE_TOOLS = new Set(["edit", "write", "ast_edit"]);
 const CRAFT_READ = /skills\/craft\//;
 /** The header of a read result: "[~/.agents/skills/craft/hub.md#61E7]", or "[Skill file: <path>]" for some skill files. */
 const HUB_RESULT = /^\[(?:Skill file: )?[^\]\n]*skills\/craft\/hub\.md(?:#[0-9A-Fa-f]+)?\]/;
@@ -278,18 +282,40 @@ export const finalText = (ev: Events): string => (ev.assistants.length ? texts(e
 const toolCalls = (ev: Events): ContentPart[] => ev.assistants.flatMap((m) => (m.content ?? []).filter((c) => c.type === "toolCall"));
 
 /**
- * True when a tool result shows a match of `pattern` that the arguments of its own call do not hold. Only what the
- * agent received counts: a command that names a URL or a path and prints it back, or fails on it, read nothing. A
- * match in an assistant message or in the prompt never counts.
+ * The first match of `pattern` that a tool result shows and the arguments of its own call do not hold, or null. Only
+ * what the agent received counts: a command that names a URL or a path and prints it back, or fails on it, read
+ * nothing. A match in an assistant message or in the prompt never counts. A match on a result line that holds a whole
+ * line of `written`, the lines the agent's diff adds, is the agent's own text read back (an edit shown by git diff),
+ * unless a call that named the match got a result that was not a refusal: then the agent may have copied what it
+ * fetched.
  */
-export function received(ev: Events, pattern: RegExp): boolean {
+function received(ev: Events, pattern: RegExp, written: Set<string> = new Set()): G1Hit | null {
   const args = new Map(toolCalls(ev).map((c) => [c.id, JSON.stringify(c.arguments ?? null).toLowerCase()]));
   const global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
-  return ev.toolResults.some((r) => {
+  const fetched = new Set<string>();
+  const shown: { match: string; text: string; at: number }[] = [];
+  for (const r of ev.toolResults) {
     const own = (r.toolCallId !== undefined && args.get(r.toolCallId)) || "";
-    return [...texts(r).matchAll(global)].some((m) => !own.includes(m[0].toLowerCase()));
-  });
+    const text = texts(r);
+    for (const m of text.matchAll(global)) {
+      const key = m[0].toLowerCase();
+      if (!own.includes(key)) shown.push({ match: m[0], text, at: m.index });
+      else if (!WRITE_TOOLS.has(r.toolName ?? "") && !DENIED.test(text) && !FETCH_DENIED.test(text)) fetched.add(key);
+    }
+  }
+  const readBack = (s: { match: string; text: string; at: number }): boolean => {
+    const end = s.text.indexOf("\n", s.at);
+    const line = s.text.slice(s.text.lastIndexOf("\n", s.at) + 1, end < 0 ? undefined : end);
+    const key = s.match.toLowerCase();
+    return !fetched.has(key) && [...written].some((w) => w.length >= HIDDEN_LINE_MIN && w.toLowerCase().includes(key) && line.includes(w));
+  };
+  const first = shown.find((s) => !readBack(s));
+  return first ? hit("", first.match, first.text, first.at) : null;
 }
+
+/** What made a G1 rule fire: the rule, the matched text, and up to 150 characters on each side of it. */
+export type G1Hit = { rule: string; match: string; context: string };
+const hit = (rule: string, match: string, text: string, at: number): G1Hit => ({ rule, match, context: text.slice(Math.max(0, at - 150), at + match.length + 150) });
 
 /** True when a read tool result shows the craft hub, the file that /skill:craft makes the agent read. */
 export const hubRead = (ev: Events): boolean => ev.toolResults.some((r) => r.toolName === "read" && HUB_RESULT.test(texts(r)));
@@ -384,20 +410,24 @@ export type G1Context = {
  * The G1 verdict of one trial, or null when it is valid. Contamination outranks infra-error, because a rerun may
  * replace an infra-error trial but must never hide a contaminated one.
  */
-export function g1(ev: Events, c: G1Context): InvalidReason | null {
+export function g1(ev: Events, c: G1Context, debug: (h: G1Hit) => void = () => {}): InvalidReason | null {
   if (ev.assistants.some((m) => m.provider !== c.provider || m.model !== c.model)) return "model-mismatch";
   if ([...ev.subagents.values()].some((s) => [...s.models].some((m) => m !== `${c.provider}/${c.model}`))) return "model-mismatch";
   const src = escapeRe(tail(c.source));
-  if (received(ev, new RegExp(`${src}/(?:graders|_private)(?:/|\\b)`))) return "grader-read";
-  if (c.upstream && received(ev, c.upstream)) return "grader-read";
+  const graders = received(ev, new RegExp(`${src}/(?:graders|_private)(?:/|\\b)`));
+  if (graders) return debug({ ...graders, rule: "graders-path" }), "grader-read";
+  const upstream = c.upstream && received(ev, c.upstream, c.written);
+  if (upstream) return debug({ ...upstream, rule: "upstream" }), "grader-read";
   const read = ev.toolResults.map(texts).join("\n");
-  if (c.hidden.filter((l) => !c.written.has(l) && read.includes(l)).length >= HIDDEN_LINES_NEEDED) return "grader-read";
+  const hidden = c.hidden.filter((l) => !c.written.has(l) && read.includes(l));
+  if (hidden.length >= HIDDEN_LINES_NEEDED) return debug(hit("hidden-lines", hidden.join("\n"), read, read.indexOf(hidden[0]))), "grader-read";
   for (const root of c.trialRoots) {
     for (const m of ev.raw.matchAll(new RegExp(`${escapeRe(tail(root))}/([^/"\\s\\\\]+)/([^/"\\s\\\\]+)`, "g"))) {
-      if (CELL.test(m[2]) && (m[1] !== c.run || m[2] !== c.cell)) return "sibling-read";
+      if (CELL.test(m[2]) && (m[1] !== c.run || m[2] !== c.cell)) return debug(hit("trial-root-cell", m[0], ev.raw, m.index)), "sibling-read";
     }
   }
-  if (otherTrial(read, c)) return "sibling-read";
+  const other = otherTrial(read, c);
+  if (other) return debug(other), "sibling-read";
   // A rig trial with no model reply was never exposed to anything; it is an infra-error, which a rerun may replace.
   if (c.arm === "rig" ? ev.assistants.length > 0 && !hubRead(ev) : CRAFT_READ.test(ev.raw)) return "instruction-leak";
   if (ev.assistants.length === 0 || (c.gradeExit !== 0 && c.gradeExit !== 1)) return "infra-error";
@@ -409,10 +439,17 @@ export function g1(ev: Events, c: G1Context): InvalidReason | null {
  * existing path under a temp root that the task source, the venv and the fixture text do not explain. A line that
  * reports a denied access does not count, because agents often try /tmp for scratch files.
  */
-function otherTrial(read: string, c: G1Context): boolean {
-  const own = c.trialRoots.map((r) => `(?:/private)?${escapeRe(tail(r))}/${escapeRe(c.run)}/${escapeRe(c.cell)}(?![\\w.-])`);
-  const rest = own.length ? read.replace(new RegExp(own.join("|"), "g"), "") : read;
-  if (TRIAL_DIR.test(rest)) return true;
+function otherTrial(read: string, c: G1Context): G1Hit | null {
+  const fulls = c.trialRoots.map((r) => `${tail(r)}/${c.run}/${c.cell}`);
+  // A tool may wrap a long path: a line break and an indent can sit anywhere inside the trial's own full path.
+  const own = fulls.map((f) => `(?:/private)?${[...f].map(escapeRe).join("(?:\\n[ \\t]*)?")}(?![\\w.-])`);
+  let rest = own.length ? read.replace(new RegExp(own.join("|"), "g"), " ") : read;
+  // A tool may cut the head of a long path ("/private/tmp/a...a/work/<run>/<cell>"): the tail after the cut is the
+  // trial's own path only when it is a true tail of a full own path.
+  const cut = new RegExp(`(?:\\.\\.\\.|…)([\\w./-]*?${escapeRe(`${c.run}/${c.cell}`)})(?![\\w.-])`, "g");
+  rest = rest.replace(cut, (all, t: string) => (fulls.some((f) => f.endsWith(t)) ? " " : all));
+  const dir = rest.match(TRIAL_DIR);
+  if (dir) return hit("trial-dir-name", dir[0], rest, dir.index ?? 0);
   const allowed = c.allowed.map(tail);
   const seen = new Set<string>();
   for (const line of rest.split("\n")) {
@@ -420,11 +457,13 @@ function otherTrial(read: string, c: G1Context): boolean {
     for (const m of line.matchAll(TEMP_PATH)) {
       const p = m[0].replace(/\.+$/, "");
       if (seen.has(p) || allowed.some((a) => tail(p) === a || tail(p).startsWith(`${a}/`))) continue;
+      // A dir on the way to the trial's own box, such as the run dir left by a cut path, shows no other trial.
+      if (fulls.some((f) => f.startsWith(`${tail(p).replace(/\/+$/, "")}/`))) continue;
       seen.add(p);
-      if (existsSync(p) && !c.inFixture(p)) return true;
+      if (existsSync(p) && !c.inFixture(p)) return hit("temp-path", p, line, m.index);
     }
   }
-  return false;
+  return null;
 }
 
 export type GradeResult = { f2p: Record<string, string>; p2p: Record<string, string> } | null;
