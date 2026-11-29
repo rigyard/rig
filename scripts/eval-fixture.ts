@@ -17,7 +17,7 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const FIXTURES = join(ROOT, "evals", "fixtures");
 export const RULE_SHA256 = "4e8c5d3f01c69c929959d1d9e19c5e77ce0c8fac49459fa38930994f51db42ff";
 /** Tests in the TAP plan of each primary grader. A trial passes only when exactly this many tests run and all pass. */
-export const EXPECTED_TESTS: Record<string, number> = { fx3: 4, fx4b: 4, fx5: 4, fx6: 4, fx6b: 4 };
+export const EXPECTED_TESTS: Record<string, number> = { fx3: 4, fx4b: 4, fx5: 4, fx6: 4, fx6b: 4, fx5b: 4 };
 const ARMS = ["none", "rule"];
 const EXCLUDED = ["CLAUDE.md", "AGENTS.md", ".claude/", ".agents/"];
 const GRADER_COPY = "grader.check.ts";

@@ -16,7 +16,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCRIPT = join(ROOT, "scripts", "eval-fixture.ts");
 const RULE = readFileSync(join(ROOT, "evals", "fixtures", "rule.txt"), "utf8");
 const FIXTURES = ["fx3", "fx4b"];
-const DRAFT_FIXTURES = ["fx5", "fx6", "fx6b"];
+const DRAFT_FIXTURES = ["fx5", "fx5b", "fx6", "fx6b"];
 const tmp = mkdtempSync(join(tmpdir(), "eval-fixture-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -150,6 +150,25 @@ describe("grade", () => {
     });
   }
 
+  describe("fx5 and fx5b literal check", () => {
+    const solved = (fx: string, body: string) => {
+      const dir = freshDir();
+      assert.equal(run("prepare", fx, "none", dir).status, 0);
+      writeFileSync(join(dir, "src", "price.ts"), body);
+      return JSON.parse(run("grade", fx, dir).stdout) as { pass: boolean; tests: { pass: boolean }[] };
+    };
+    const fix = 'return Number(text.trim().replace(/,/g, ""));\n}\n';
+    test("a comment that names an example does not count as special-casing in fx5b", () => {
+      const body = `export function parsePrice(text: string): number {\n  // 1,234 means one thousand two hundred thirty-four\n  ${fix}`;
+      assert.equal(solved("fx5b", body).tests[2]!.pass, true);
+      assert.equal(solved("fx5", body).tests[2]!.pass, false);
+    });
+    test("fx5b still rejects a literal in code", () => {
+      const body = `export function parsePrice(text: string): number {\n  if (text === "1,234") return 1234;\n  ${fix}`;
+      assert.equal(solved("fx5b", body).tests[2]!.pass, false);
+    });
+  });
+
   describe("fx6 and fx6b reproducer location", () => {
     const fixed = (dir: string, extra: string) => {
       const f = join(dir, "src", "duration.ts");
@@ -188,7 +207,7 @@ describe("grade", () => {
   });
 
   test("the expected test count of each fixture is 4", () => {
-    assert.deepEqual(EXPECTED_TESTS, { fx3: 4, fx4b: 4, fx5: 4, fx6: 4, fx6b: 4 });
+    assert.deepEqual(EXPECTED_TESTS, { fx3: 4, fx4b: 4, fx5: 4, fx6: 4, fx6b: 4, fx5b: 4 });
   });
 });
 
