@@ -2,12 +2,12 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
-import { LEDGER_FILE, ledgerGitProblem, parseLedger, parseTask, type Prereg } from "../scripts/evals/ledger.ts";
+import { appendLedgerLine, LEDGER_FILE, ledgerGitProblem, parseLedger, parseTask, type Prereg } from "../scripts/evals/ledger.ts";
 import { audit, calibration, GRADER_SHA, graderCheck, jsonl, prereg, trial } from "./evals-ledger.helpers.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -44,7 +44,23 @@ describe("ledger parser", () => {
     ["a trial before its prereg", [trial("rig", "fx1", 1, "pass")], /no earlier prereg/],
     ["a trial of an arm outside the prereg", [prereg(), trial("placebo", "fx1", 1, "pass")], /arm placebo is not in the prereg/],
     ["a trial of a task outside the prereg", [prereg(), trial("rig", "fx2", 1, "pass")], /task fx2 is not in the prereg/],
-    ["a trial above trials_per_task", [prereg(), trial("rig", "fx1", 4, "pass")], /above trials_per_task/],
+    ["a trial above trials_per_task", [prereg(), trial("rig", "fx1", 4, "pass")], /above trials_per_task 3 and replaces no trial/],
+    ["a rerun of no earlier trial", [prereg(), trial("rig", "fx1", 4, "pass", { replaces: 1 })], /replaces 1, which is no earlier trial/],
+    ["a rerun of a trial of another arm", [prereg(), trial("none", "fx1", 1, "invalid"), trial("rig", "fx1", 4, "pass", { replaces: 1 })], /no earlier trial/],
+    ["a rerun of a pass", [prereg(), trial("rig", "fx1", 1, "pass"), trial("rig", "fx1", 4, "pass", { replaces: 1 })], /not an infra-error trial/],
+    [
+      "a rerun of a grader-read trial",
+      [prereg(), trial("rig", "fx1", 1, "invalid", { invalid_reason: "grader-read" }), trial("rig", "fx1", 4, "pass", { replaces: 1 })],
+      /not an infra-error trial/,
+    ],
+    [
+      "a second rerun of one trial",
+      [prereg(), trial("rig", "fx1", 1, "invalid"), trial("rig", "fx1", 4, "invalid", { replaces: 1 }), trial("rig", "fx1", 5, "pass", { replaces: 1 })],
+      /trial 1 is already replaced/,
+    ],
+    ["a rerun above 2 x trials_per_task", [prereg(), trial("rig", "fx1", 1, "invalid"), trial("rig", "fx1", 7, "pass", { replaces: 1 })], /above 2 x trials_per_task/],
+    ["an IP address outside harness_version", [prereg(), trial("rig", "fx1", 1, "pass", { harness: ["10", "0", "0", "1"].join(".") })], /IP address/],
+    ["a private host in harness_version", [prereg(), trial("rig", "fx1", 1, "pass", { harness_version: "localhost" })], /localhost/],
     ["a trial on an unregistered harness", [prereg(), trial("rig", "fx1", 1, "pass", { harness: "codex" })], /no prereg model runs on codex/],
     ["a trial of another unit", [prereg(), trial("rig", "fx1", 1, "pass", { unit: "rule:other" })], /differs from the prereg unit/],
     ["a duplicate trial", [prereg(), trial("rig", "fx1", 1, "pass"), trial("rig", "fx1", 1, "fail")], /duplicate of an earlier trial/],
@@ -58,9 +74,46 @@ describe("ledger parser", () => {
   ];
   for (const [name, lines, pattern] of cases) test(`rejects ${name}`, () => rejects(lines, pattern));
 
+  test("accepts a chain of reruns of infra-error trials up to 2 x trials_per_task", () => {
+    const lines = [prereg(), trial("rig", "fx1", 1, "invalid"), trial("rig", "fx1", 4, "invalid", { replaces: 1 }), trial("rig", "fx1", 6, "pass", { replaces: 4 })];
+    assert.equal(parseLedger(jsonl(lines)).length, 4);
+  });
+
+  test("finds a private path behind a JSON escape or in the first value of a duplicate key", () => {
+    const path = ["/Us", "ers/someone/x"].join("");
+    const escaped = `{"unit":"${path.replace("/", "\\u002f")}","kind":"x"}\n`;
+    assert.ok(!escaped.includes(path));
+    assert.throws(() => parseLedger(escaped), /absolute local path/);
+    assert.throws(() => parseLedger(`{"unit":"${path}","unit":"rule:x","kind":"x"}\n`), /absolute local path/);
+    assert.throws(() => parseLedger(`{"harness_version":"${path}","harness_version":"1","kind":"x"}\n`), /absolute local path/);
+  });
+
+  test("accepts a four-part harness_version, which looks like an IP address", () => {
+    assert.doesNotThrow(() => parseLedger(jsonl([prereg(), trial("rig", "fx1", 1, "pass", { harness_version: "1.2.3.4" })])));
+  });
+
   test("calibration status follows the 20 to 80 % band, both ends inclusive", () => {
     assert.doesNotThrow(() => parseLedger(jsonl([calibration("fx1", 2, 10, "ok"), calibration("fx2", 8, 10, "ok")])));
     rejects([calibration("fx1", 1, 10, "ok")], /status must be floor/);
+  });
+});
+
+describe("appendLedgerLine", () => {
+  test("creates the file, appends valid lines, and refuses an invalid line without writing", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "ledger-")), "ledger.jsonl");
+    appendLedgerLine(path, prereg());
+    appendLedgerLine(path, trial("rig", "fx1", 1, "pass"));
+    const before = readFileSync(path, "utf8");
+    assert.equal(before, jsonl([prereg(), trial("rig", "fx1", 1, "pass")]));
+    assert.throws(() => appendLedgerLine(path, trial("rig", "fx1", 1, "fail")), /ledger line 3: duplicate of an earlier trial/);
+    assert.throws(() => appendLedgerLine(path, trial("rig", "fx1", 2, "pass", { harness: ["10", "0", "0", "1"].join(".") })), /IP address/);
+    assert.equal(readFileSync(path, "utf8"), before);
+  });
+
+  test("refuses a first line that breaks a link and leaves no file", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "ledger-")), "ledger.jsonl");
+    assert.throws(() => appendLedgerLine(path, trial("rig", "fx1", 1, "pass")), /no earlier prereg/);
+    assert.equal(existsSync(path), false);
   });
 });
 

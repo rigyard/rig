@@ -2,8 +2,10 @@
 // docs/design/evals-v2.md is the spec. The parser checks the shape of each line and the links between lines. Gate
 // judgments (G1 to G4) live in analyze.ts, because a ledger line that the parser rejects can never be repaired.
 
-import { readFileSync } from "node:fs";
-import { historyGitProblem, scanPrivacy } from "../evals-history.ts";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { scanPrivacy } from "./privacy.ts";
 
 export const LEDGER_FILE = "evals/ledger.jsonl";
 
@@ -54,6 +56,8 @@ type TrialBase = {
   model: string;
   effort: string;
   trial: number;
+  /** The number of an earlier infra-error trial of the same cell that this trial reruns. */
+  replaces?: number;
   metrics: TrialMetrics;
   diff_sha256: string;
 };
@@ -193,6 +197,7 @@ const TRIAL: Record<string, Check> = {
   model: match(MODEL_ID),
   effort: match(WORD),
   trial: int(1),
+  replaces: int(1),
   outcome: oneOf(["pass", "fail", "invalid"]),
   invalid_reason: oneOf(INVALID_REASONS),
   failure_class: oneOf(FAILURE_CLASSES),
@@ -252,7 +257,7 @@ export function validateLedgerLine(value: unknown): string[] {
     return errors;
   }
   if (kind === "trial") {
-    const errors = checkFields(value, TRIAL, new Set(["invalid_reason", "failure_class"]));
+    const errors = checkFields(value, TRIAL, new Set(["invalid_reason", "failure_class", "replaces"]));
     if (errors.length) return errors;
     const t = value as Record<string, unknown>;
     if (("invalid_reason" in t) !== (t.outcome === "invalid")) errors.push("invalid_reason comes only, and always, with outcome invalid");
@@ -284,8 +289,13 @@ export const modelKey = (m: ModelSpec): string => `${m.harness}/${m.model}@${m.e
 const trialKey = (run: string, arm: string, task: string, trial: number, m?: ModelSpec): string =>
   [run, arm, task, trial, m ? modelKey(m) : ""].join("|");
 
-/** Problems with a line given the lines before it: the links a trial or an audit must have to an earlier line. */
-function linkProblems(line: LedgerLine, preregs: Map<string, Prereg>, trials: Set<string>, audited: Set<string>, seen: Set<string>): string[] {
+/**
+ * Problems with a line given the lines before it: the links a trial or an audit must have to an earlier line. A trial
+ * numbered above trials_per_task must rerun an earlier infra-error trial of its cell, and each trial is rerun at most once.
+ */
+function linkProblems(
+  line: LedgerLine, preregs: Map<string, Prereg>, trials: Set<string>, audited: Set<string>, seen: Map<string, Trial>, replaced: Set<string>,
+): string[] {
   if (line.kind === "prereg") return preregs.has(line.run) ? [`run ${line.run} already has a prereg`] : [];
   if (line.kind === "trial") {
     const p = preregs.get(line.run);
@@ -295,7 +305,16 @@ function linkProblems(line: LedgerLine, preregs: Map<string, Prereg>, trials: Se
     if (!p.arms.includes(line.arm)) errors.push(`arm ${line.arm} is not in the prereg`);
     if (!p.tasks.includes(line.task)) errors.push(`task ${line.task} is not in the prereg`);
     if (!p.models.some((m) => m.harness === line.harness && m.effort === line.effort)) errors.push(`no prereg model runs on ${line.harness} at ${line.effort}`);
-    if (line.trial > p.trials_per_task) errors.push(`trial ${line.trial} is above trials_per_task ${p.trials_per_task}`);
+    if (line.replaces === undefined) {
+      if (line.trial > p.trials_per_task) errors.push(`trial ${line.trial} is above trials_per_task ${p.trials_per_task} and replaces no trial`);
+    } else {
+      if (line.trial > 2 * p.trials_per_task) errors.push(`trial ${line.trial} is above 2 x trials_per_task ${p.trials_per_task}`);
+      const target = trialKey(line.run, line.arm, line.task, line.replaces, line);
+      const earlier = seen.get(target);
+      if (!earlier) errors.push(`replaces ${line.replaces}, which is no earlier trial of the same cell and model`);
+      else if (earlier.outcome !== "invalid" || earlier.invalid_reason !== "infra-error") errors.push(`replaces ${line.replaces}, which is not an infra-error trial`);
+      else if (replaced.has(target)) errors.push(`trial ${line.replaces} is already replaced`);
+    }
     if (seen.has(trialKey(line.run, line.arm, line.task, line.trial, line))) errors.push("duplicate of an earlier trial");
     return errors;
   }
@@ -307,37 +326,58 @@ function linkProblems(line: LedgerLine, preregs: Map<string, Prereg>, trials: Se
   return [];
 }
 
+const VERSION_PAIR = /"harness_version"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+
 /**
- * Parse ledger.jsonl. Throws with the line number of the first line that is not valid JSON, fails the schema, breaks a
- * link to an earlier line, or carries a private host, path or address. A missing margin_pp reads as 15.
+ * What the privacy scan finds in one ledger line. harness_version is exempt from the IP address rule only, so a
+ * four-part version such as 1.2.3.4 is accepted. The scan reads the raw bytes, which keep every value of a duplicate
+ * key, and the re-serialized value, which resolves JSON escapes.
+ */
+function linePrivacy(raw: string, value: unknown): string[] {
+  const findings = new Set(scanPrivacy(raw.replace(VERSION_PAIR, '"harness_version":""')));
+  const versions = [...raw.matchAll(VERSION_PAIR)].map((m) => m[1]);
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    const { harness_version: version, ...rest } = value as Record<string, unknown>;
+    for (const f of scanPrivacy(JSON.stringify(rest))) findings.add(f);
+    if (version !== undefined) versions.push(JSON.stringify(version));
+  } else for (const f of scanPrivacy(JSON.stringify(value))) findings.add(f);
+  for (const version of versions) for (const f of scanPrivacy(version)) if (f !== "IP address") findings.add(f);
+  return [...findings];
+}
+
+/**
+ * Parse ledger.jsonl. Throws with the line number of the first line that is not valid JSON, carries a private host,
+ * path or address, fails the schema, or breaks a link to an earlier line. A missing margin_pp reads as 15.
  */
 export function parseLedger(content: string): LedgerLine[] {
   const lines: LedgerLine[] = [];
   const preregs = new Map<string, Prereg>();
   const trials = new Set<string>();
-  const seen = new Set<string>();
+  const seen = new Map<string, Trial>();
+  const replaced = new Set<string>();
   const audited = new Set<string>();
   content.split("\n").forEach((raw, index) => {
     if (raw === "") return;
     const where = `ledger line ${index + 1}`;
-    const privacy = scanPrivacy(raw);
-    if (privacy.length) throw new Error(`${where}: ${privacy.join("; ")}`);
     let value: unknown;
     try {
       value = JSON.parse(raw);
     } catch {
       throw new Error(`${where}: not valid JSON`);
     }
+    const privacy = linePrivacy(raw, value);
+    if (privacy.length) throw new Error(`${where}: ${privacy.join("; ")}`);
     const shape = validateLedgerLine(value);
     if (shape.length) throw new Error(`${where}: ${shape.join("; ")}`);
     const line = value as LedgerLine;
     if (line.kind === "prereg" && !("margin_pp" in line)) (line as Prereg).margin_pp = 15;
-    const links = linkProblems(line, preregs, trials, audited, seen);
+    const links = linkProblems(line, preregs, trials, audited, seen, replaced);
     if (links.length) throw new Error(`${where}: ${links.join("; ")}`);
     if (line.kind === "prereg") preregs.set(line.run, line);
     if (line.kind === "trial") {
       trials.add(trialKey(line.run, line.arm, line.task, line.trial));
-      seen.add(trialKey(line.run, line.arm, line.task, line.trial, line));
+      seen.set(trialKey(line.run, line.arm, line.task, line.trial, line), line);
+      if (line.replaces !== undefined) replaced.add(trialKey(line.run, line.arm, line.task, line.replaces, line));
     }
     if (line.kind === "audit") audited.add(`${trialKey(line.run, line.arm, line.task, line.trial)}|${line.reviewer}`);
     lines.push(line);
@@ -349,9 +389,43 @@ export function readLedger(path: string): LedgerLine[] {
   return parseLedger(readFileSync(path, "utf8"));
 }
 
-/** Why the git history of the ledger is not append-only, or null when it is. Same rule as the v1 history file. */
+/**
+ * Append one line to the ledger at `path`. Parses the existing ledger plus the new line first and throws without
+ * writing when the result is not a valid ledger. A missing file counts as an empty ledger.
+ */
+export function appendLedgerLine(path: string, line: LedgerLine): void {
+  const existing = existsSync(path) ? readFileSync(path, "utf8") : "";
+  const text = `${existing === "" || existing.endsWith("\n") ? "" : "\n"}${JSON.stringify(line)}\n`;
+  parseLedger(existing + text);
+  appendFileSync(path, text);
+}
+
+const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" };
+
+function git(root: string, args: string[]): string | null {
+  const run = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: GIT_ENV });
+  return run.status === 0 ? run.stdout : null;
+}
+
+/**
+ * Why the git history of the ledger is not append-only, or null when it is. Each committed version must be a prefix
+ * of the next one and of the working tree. A shallow clone that shows one commit compares nothing, so that fails too.
+ */
 export function ledgerGitProblem(root: string, file = LEDGER_FILE): string | null {
-  return historyGitProblem(root, file);
+  const log = git(root, ["log", "--reverse", "--format=%H", "--", file]);
+  if (log === null) return "git log failed";
+  const commits = log.split("\n").filter(Boolean);
+  if (git(root, ["rev-parse", "--is-shallow-repository"])?.trim() === "true" && commits.length <= 1) {
+    return `${file} has ${commits.length} commit in a shallow clone, so the append-only check compares nothing. Check out with fetch-depth: 0.`;
+  }
+  let previous = "";
+  for (const sha of commits) {
+    const version = git(root, ["show", `${sha}:${file}`]);
+    if (version === null) return `${file} was deleted in ${sha}`;
+    if (!version.startsWith(previous)) return `commit ${sha} edited or removed an earlier ledger line`;
+    previous = version;
+  }
+  return readFileSync(join(root, file), "utf8").startsWith(previous) ? null : "the working tree edited or removed a committed ledger line";
 }
 
 /** Problems with one parsed task.json. `dirName` is the name of its folder under evals/tasks/, which must equal the id. */

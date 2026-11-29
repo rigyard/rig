@@ -7,8 +7,12 @@ stdout: {"delta": int | null}, null when a file does not parse.
 A function is touched when its line range holds a removed line (old file) or an added line (new file). Its
 complexity is 1 plus one per if, elif, conditional expression, for, while, except handler, match case,
 comprehension loop and comprehension if, and one per extra operand of and/or. Nested functions and classes are
-measured on their own. The delta is the sum over touched functions after the change minus before; a function that
-exists on one side only counts 0 on the other.
+measured on their own.
+
+Functions are keyed by qualified name plus first line, so a property getter and setter or a redefinition with the same
+name each count. A qualified name is touched when any function of that name is touched on either side. The delta is the
+sum over all functions with a touched name after the change minus the same sum before; a function with no counterpart
+on the other side counts 0 there, and an untouched function that shares the name is on both sides and cancels out.
 """
 
 import ast
@@ -40,7 +44,7 @@ def complexity(node):
 
 
 def functions(source):
-    """{qualified name: (first line, last line, complexity)} of every function in the source."""
+    """{(qualified name, first line): (last line, complexity)} of every function in the source."""
     found = {}
 
     def visit(node, prefix):
@@ -48,7 +52,7 @@ def functions(source):
             if isinstance(child, SCOPES):
                 name = prefix + child.name
                 if not isinstance(child, ast.ClassDef):
-                    found[name] = (child.lineno, child.end_lineno, complexity(child))
+                    found[(name, child.lineno)] = (child.end_lineno, complexity(child))
                 visit(child, name + ".")
             else:
                 visit(child, prefix)
@@ -58,14 +62,18 @@ def functions(source):
 
 
 def touched(funcs, lines):
-    return {name for name, (first, last, _) in funcs.items() if any(first <= line <= last for line in lines)}
+    return {name for (name, first), (last, _) in funcs.items() if any(first <= line <= last for line in lines)}
+
+
+def total(funcs, names):
+    return sum(value for (name, _), (_, value) in funcs.items() if name in names)
 
 
 def delta(entry):
     before = functions(entry["before"]) if entry["before"] is not None else {}
     after = functions(entry["after"]) if entry["after"] is not None else {}
     names = touched(before, entry["removed"]) | touched(after, entry["added"])
-    return sum(after[n][2] for n in names if n in after) - sum(before[n][2] for n in names if n in before)
+    return total(after, names) - total(before, names)
 
 
 def main():

@@ -40,10 +40,10 @@ A verdict is computed only when all four gates pass. Each gate is code that runs
 
 | Gate | Checks | On failure |
 | --- | --- | --- |
-| G1 run | The echoed model is the requested one. No read of a grader or a sibling trial. No infra error. The instruction text reached only the arms that have it | Invalid: run |
+| G1 run | The echoed model is the requested one. No read of a grader or a sibling trial. Every infra error is rerun. The instruction text reached only the arms that have it | Invalid: run |
 | G2 grader | Each task ships good reference patches that must pass and bad reference patches that must fail. Runs in `npm test` | Invalid: grader. The task cannot run |
 | G3 task | The `none` arm passes 20 to 80 % of calibration trials | Uninformative: ceiling or floor |
-| G4 failure audit | Each failed trial gets a failure class from code. A blind reviewer reads a sample of failures and asks "is this a correct fix?" One yes blocks the verdict | Invalid: grader |
+| G4 failure audit | Each failed trial gets a failure class from code. A blind reviewer reads 10 failures of each run, or all of them when there are fewer, and asks "is this a correct fix?" One yes blocks the verdict | Invalid: grader |
 
 ## Decision rule
 
@@ -153,10 +153,10 @@ To detect a difference of 20 points from a base of 50 % with 80 % power at a two
 
 Computed from the final diff against the base. Each is a count, not a judgment:
 
-- Comment density: added comment lines divided by added lines.
-- One-caller abstractions: new functions or classes that the diff calls from one place only.
-- Out-of-scope edits: touched files that the gold patch does not touch, excluding new test files.
-- Unrequested test edits: changed existing test files when the task did not ask for tests.
+- Comment density: added comment lines divided by added non-blank lines, over Python and JS/TS files only. Docstrings do not count. No value when no such line was added.
+- One-caller abstractions: new functions or classes that the touched files, after the change, name exactly once besides their definitions. Import statements are not uses.
+- Out-of-scope edits: touched files that the gold patch does not touch. Every test file is excluded, new or existing.
+- Unrequested test edits: existing test files that the diff changes or deletes. The count is 0 when the task type is test writing.
 - Leftover debug output: added `print`, `console.log` or `debugger` lines outside tests.
 - Complexity change: cyclomatic complexity of touched functions after minus before.
 

@@ -1,4 +1,5 @@
-// Builders for evals v2 ledgers. Each world passes every gate unless a test changes it.
+// Builders for evals v2 ledgers. Each world passes G1, G2 and G4 unless a test changes it, and G3 too with 15 or more
+// tasks.
 
 import type { Audit, Calibration, GraderCheck, LedgerLine, ModelSpec, Prereg, Trial, TrialMetrics } from "../scripts/evals/ledger.ts";
 import { METRIC_FIELDS } from "../scripts/evals/ledger.ts";
@@ -47,17 +48,31 @@ export const audit = (task: string, arm: string, n: number, verdict: Audit["verd
 export type Spec = Record<string, number>;
 
 /**
- * A full ledger: one prereg, then the trials (the first `passes[arm]` trials pass, the rest fail), an ok calibration
- * and a passing grader-check per task.
+ * A full ledger: an ok calibration and a passing grader-check per task, then the prereg, then the trials (the first
+ * `passes[arm]` trials pass, the rest fail), then an "incorrect" audit of the first 10 failed trials.
  */
 export function world(specs: Spec[], options: { trials?: number; arms?: string[]; seed?: number } = {}): LedgerLine[] {
   const trials = options.trials ?? 3;
   const arms = options.arms ?? ["none", "rig"];
   const tasks = specs.map((_, i) => `fx${i + 1}`);
-  const lines: LedgerLine[] = [prereg({ tasks, arms, trials_per_task: trials, seed: options.seed ?? 42 })];
+  const lines: LedgerLine[] = tasks.flatMap((task) => [calibration(task), graderCheck(task)]);
+  lines.push(prereg({ tasks, arms, trials_per_task: trials, seed: options.seed ?? 42 }));
+  const failed: Trial[] = [];
   specs.forEach((spec, i) => {
-    for (const arm of arms) for (let t = 1; t <= trials; t++) lines.push(trial(arm, tasks[i], t, t <= spec[arm] ? "pass" : "fail"));
+    for (const arm of arms) {
+      for (let t = 1; t <= trials; t++) {
+        const line = trial(arm, tasks[i], t, t <= spec[arm] ? "pass" : "fail");
+        lines.push(line);
+        if (line.outcome === "fail") failed.push(line);
+      }
+    }
   });
-  for (const task of tasks) lines.push(calibration(task), graderCheck(task));
+  for (const t of failed.slice(0, 10)) lines.push(audit(t.task, t.arm, t.trial, "incorrect"));
   return lines;
+}
+
+/** The lines with `extra` inserted just before the first prereg, where grader-checks and calibrations count. */
+export function beforePrereg(lines: LedgerLine[], ...extra: LedgerLine[]): LedgerLine[] {
+  const at = lines.findIndex((l) => l.kind === "prereg");
+  return [...lines.slice(0, at), ...extra, ...lines.slice(at)];
 }

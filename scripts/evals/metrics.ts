@@ -4,19 +4,20 @@
 // - comment_density: added comment lines / added non-blank lines, over Python (#) and JS/TS (//, /* */) files only.
 //   Docstrings do not count. null when no such line was added.
 // - debug_lines: added print(, console.log( or debugger lines outside test files, comment lines excluded.
-// - test_edits: existing test files the diff changes or deletes. A test file sits under a test/ or tests/ folder or is
-//   named test_*.py, *_test.py, *.test.* or *.spec.*.
-// - out_of_scope_files: touched non-test files that are not in gold_files.
+// - test_edits: existing test files the diff changes or deletes, and 0 when the task type is test-writing. A test file
+//   sits under a test/ or tests/ folder or is named test_*.py, *_test.py, *.test.* or *.spec.*.
+// - out_of_scope_files: touched files that are not in gold_files, test files (new or existing) excluded.
 // - one_caller_defs: new def, class or function names (not defined in the base of the same file, not dunder, not in
 //   test files) that the post-change touched files name exactly once besides their definitions. Two calls on one
-//   line count as two.
-//   Unchanged files cannot name a new symbol, so scanning the touched files is enough. Dynamic references are missed.
+//   line count as two. Import statements of Python and JS/TS files are not uses.
+//   Only the touched files are scanned, so a use in an unchanged file is missed, for example a call to a function
+//   that the diff moved from one file to another. Dynamic references are missed too.
 // - complexity_delta: scripts/evals/complexity.py over the touched Python files. null when python3 is missing, a file
 //   does not parse, or no Python file is touched.
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import type { TrialMetrics } from "./ledger.ts";
+import type { Task, TrialMetrics } from "./ledger.ts";
 
 export type DiffMetricField =
   | "files_changed" | "lines_added" | "lines_removed" | "complexity_delta" | "comment_density" | "one_caller_defs" | "out_of_scope_files"
@@ -113,6 +114,27 @@ const DEFS: Record<"py" | "js", RegExp[]> = {
   ],
 };
 
+/**
+ * The lines of a file without its import statements: Python import and from-import lines with their parenthesized or
+ * backslash continuations, JS/TS static import lines up to the line with the module string, and re-exports with from.
+ */
+function withoutImports(lang: "py" | "js", text: string): string[] {
+  const out: string[] = [];
+  let until: RegExp | null = null;
+  for (const line of text.split("\n")) {
+    if (until) {
+      if (until.test(line)) until = null;
+      continue;
+    }
+    if (lang === "py" && /^\s*(?:import\s|from\s+\S+\s+import\b)/.test(line)) {
+      until = line.includes("(") && !line.includes(")") ? /\)/ : /\\$/.test(line) ? /^(?!.*\\$)/ : null;
+    } else if (lang === "js" && (/^\s*import\b(?!\s*\()/.test(line) || /^\s*export\s*(?:\*|\{).*\bfrom\s*["']/.test(line))) {
+      until = /\bfrom\s*["']|^\s*import\s*["']/.test(line) ? null : /\bfrom\s*["']|\}/;
+    } else out.push(line);
+  }
+  return out;
+}
+
 function definedNames(lang: "py" | "js", lines: string[]): string[] {
   return lines.flatMap((line) => DEFS[lang].map((re) => line.match(re)?.[1]).filter((n): n is string => n !== undefined));
 }
@@ -143,10 +165,10 @@ function apply(base: string, hunks: Hunk[]): { after: string; removed: number[];
 const escape = (s: string): string => s.replace(/[$]/g, "\\$");
 
 /**
- * The diff metrics of one trial. `base` returns the base content of a path the diff touches; it is called only for
- * files that exist before the change and must return the text. `python` is the interpreter for complexity.py.
+ * The diff metrics of one trial of `task`. `base` returns the base content of a path the diff touches; it is called
+ * only for files that exist before the change and must return the text. `python` is the interpreter for complexity.py.
  */
-export function diffMetrics(diff: string, goldFiles: string[], base: (path: string) => string, python = "python3"): DiffMetrics {
+export function diffMetrics(diff: string, task: Pick<Task, "gold_files" | "type">, base: (path: string) => string, python = "python3"): DiffMetrics {
   const files = parseDiff(diff);
   let added = 0;
   let removed = 0;
@@ -179,7 +201,10 @@ export function diffMetrics(diff: string, goldFiles: string[], base: (path: stri
       pyFiles.push({ before: file.oldPath === null ? null : before, after: file.newPath === null ? null : applied.after, removed: applied.removed, added: applied.added });
     }
   }
-  const corpus = [...after.values()].join("\n");
+  const corpus = [...after.entries()].map(([p, text]) => {
+    const lang = language(p);
+    return lang ? withoutImports(lang, text).join("\n") : text;
+  }).join("\n");
   const oneCaller = [...new Set(newDefs)].filter((name) => {
     const uses = corpus.match(new RegExp(`(?<![\\w$])${escape(name)}(?![\\w$])`, "g"))?.length ?? 0;
     const defs = [...after.entries()].reduce((s, [p, text]) => {
@@ -195,8 +220,8 @@ export function diffMetrics(diff: string, goldFiles: string[], base: (path: stri
     complexity_delta: pyFiles.length ? complexityDelta(pyFiles, python) : null,
     comment_density: codeAdded ? comments / codeAdded : null,
     one_caller_defs: oneCaller,
-    out_of_scope_files: files.filter((f) => !isTestFile(pathOf(f)) && !goldFiles.includes(pathOf(f))).length,
-    test_edits: files.filter((f) => f.oldPath !== null && isTestFile(f.oldPath)).length,
+    out_of_scope_files: files.filter((f) => !isTestFile(pathOf(f)) && !task.gold_files.includes(pathOf(f))).length,
+    test_edits: task.type === "test-writing" ? 0 : files.filter((f) => f.oldPath !== null && isTestFile(f.oldPath)).length,
     debug_lines: debug,
   };
 }
