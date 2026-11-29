@@ -1,0 +1,383 @@
+// scripts/evals/ledger.ts — the schema, the parser and the guards of evals/ledger.jsonl and evals/tasks/<fx>/task.json.
+// docs/design/evals-v2.md is the spec. The parser checks the shape of each line and the links between lines. Gate
+// judgments (G1 to G4) live in analyze.ts, because a ledger line that the parser rejects can never be repaired.
+
+import { readFileSync } from "node:fs";
+import { historyGitProblem, scanPrivacy } from "../evals-history.ts";
+
+export const LEDGER_FILE = "evals/ledger.jsonl";
+
+export const METRIC_FIELDS = [
+  "cost_usd", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "wall_s", "turns", "files_changed", "lines_added",
+  "lines_removed", "complexity_delta", "comment_density", "one_caller_defs", "out_of_scope_files", "test_edits", "debug_lines",
+] as const;
+export type MetricField = (typeof METRIC_FIELDS)[number];
+/** null means the harness or the metric code could not measure the value. */
+export type TrialMetrics = Record<MetricField, number | null>;
+
+export const INVALID_REASONS = ["model-mismatch", "grader-read", "sibling-read", "infra-error", "instruction-leak"] as const;
+export type InvalidReason = (typeof INVALID_REASONS)[number];
+export const FAILURE_CLASSES = ["wrong-behavior", "broke-callers", "edited-tests", "timeout", "other"] as const;
+export type FailureClass = (typeof FAILURE_CLASSES)[number];
+export const TASK_TYPES = ["bug-fix", "implementation", "test-writing", "refactor", "review", "planning"] as const;
+export type TaskType = (typeof TASK_TYPES)[number];
+
+export type ModelSpec = { harness: string; model: string; effort: string };
+
+export type Prereg = {
+  schema: 2;
+  kind: "prereg";
+  run: string;
+  date: string;
+  unit: string;
+  arms: string[];
+  tasks: string[];
+  models: ModelSpec[];
+  trials_per_task: number;
+  margin_pp: number;
+  primary: "rig-none";
+  seed: number;
+};
+
+type TrialBase = {
+  schema: 2;
+  kind: "trial";
+  run: string;
+  date: string;
+  unit: string;
+  arm: string;
+  task: string;
+  task_sha256: string;
+  grader_sha256: string;
+  harness: string;
+  harness_version: string;
+  model: string;
+  effort: string;
+  trial: number;
+  metrics: TrialMetrics;
+  diff_sha256: string;
+};
+export type PassTrial = TrialBase & { outcome: "pass" };
+export type FailTrial = TrialBase & { outcome: "fail"; failure_class: FailureClass };
+export type InvalidTrial = TrialBase & { outcome: "invalid"; invalid_reason: InvalidReason };
+export type Trial = PassTrial | FailTrial | InvalidTrial;
+
+export type Calibration = {
+  schema: 2;
+  kind: "calibration";
+  task: string;
+  model: string;
+  harness: string;
+  effort: string;
+  k: number;
+  n: number;
+  status: "ok" | "ceiling" | "floor";
+};
+
+export type Audit = {
+  schema: 2;
+  kind: "audit";
+  run: string;
+  task: string;
+  arm: string;
+  trial: number;
+  reviewer: string;
+  verdict: "correct" | "incorrect" | "unknown";
+};
+
+export type GraderCheck = {
+  schema: 2;
+  kind: "grader-check";
+  task: string;
+  grader_sha256: string;
+  good_pass: number;
+  good_total: number;
+  bad_fail: number;
+  bad_total: number;
+};
+
+export type LedgerLine = Prereg | Trial | Calibration | Audit | GraderCheck;
+
+export type Task = {
+  id: string;
+  type: TaskType;
+  source: { benchmark: string; instance: string; license: string };
+  prompt_file: string;
+  grader_sha256: string;
+  gold_files: string[];
+};
+
+type Check = (value: unknown) => boolean;
+const SHA = /^[0-9a-f]{64}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const RUN = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$/;
+const UNIT = /^(rule:[a-z0-9][a-z0-9-]*|[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*(@[0-9a-f]{7,40})?)$/;
+const WORD = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._+-]*(\/[A-Za-z0-9][A-Za-z0-9._+-]*)*$/;
+const TASK_ID = /^fx[1-9]\d*$/;
+const REL_PATH = /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._+\/-]+$/;
+
+const text: Check = (v) => typeof v === "string" && v.trim() !== "" && v === v.trim();
+const match = (re: RegExp): Check => (v) => typeof v === "string" && re.test(v);
+const oneOf = (values: readonly string[]): Check => (v) => typeof v === "string" && values.includes(v);
+const int = (min: number, max = Number.MAX_SAFE_INTEGER): Check => (v) => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
+const real = (min: number, max: number): Check => (v) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+const orNull = (check: Check): Check => (v) => v === null || check(v);
+const uniqueList = (item: Check): Check => (v) => Array.isArray(v) && v.length > 0 && v.every(item) && new Set(v.map((x) => JSON.stringify(x))).size === v.length;
+const isDate: Check = (v) => {
+  if (typeof v !== "string" || !DATE.test(v)) return false;
+  const time = new Date(`${v}T00:00:00Z`).getTime();
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(v);
+};
+
+function checkFields(value: unknown, spec: Record<string, Check>, optional: ReadonlySet<string> = new Set()): string[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return ["not a JSON object"];
+  const record = value as Record<string, unknown>;
+  const errors: string[] = [];
+  for (const [field, check] of Object.entries(spec)) {
+    if (!(field in record)) {
+      if (!optional.has(field)) errors.push(`missing field ${field}`);
+    } else if (!check(record[field])) errors.push(`bad value for ${field}`);
+  }
+  for (const field of Object.keys(record)) if (!(field in spec)) errors.push(`unknown field ${field}`);
+  return errors;
+}
+
+const count = orNull(int(0));
+const METRIC_CHECKS: Record<MetricField, Check> = {
+  cost_usd: orNull(real(0, 1e6)),
+  input_tokens: count,
+  output_tokens: count,
+  cache_read_tokens: count,
+  cache_write_tokens: count,
+  wall_s: orNull(real(0, 1e7)),
+  turns: count,
+  files_changed: count,
+  lines_added: count,
+  lines_removed: count,
+  complexity_delta: orNull(int(-1e9, 1e9)),
+  comment_density: orNull(real(0, 1)),
+  one_caller_defs: count,
+  out_of_scope_files: count,
+  test_edits: count,
+  debug_lines: count,
+};
+const modelSpec: Check = (v) => checkFields(v, { harness: match(WORD), model: match(MODEL_ID), effort: match(WORD) }).length === 0;
+
+const PREREG: Record<keyof Prereg, Check> = {
+  schema: (v) => v === 2,
+  kind: (v) => v === "prereg",
+  run: match(RUN),
+  date: isDate,
+  unit: match(UNIT),
+  arms: uniqueList(match(WORD)),
+  tasks: uniqueList(match(TASK_ID)),
+  models: uniqueList(modelSpec),
+  trials_per_task: int(1),
+  margin_pp: (v) => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 100,
+  primary: (v) => v === "rig-none",
+  seed: int(0, 2 ** 32 - 1),
+};
+const TRIAL: Record<string, Check> = {
+  schema: (v) => v === 2,
+  kind: (v) => v === "trial",
+  run: match(RUN),
+  date: isDate,
+  unit: match(UNIT),
+  arm: match(WORD),
+  task: match(TASK_ID),
+  task_sha256: match(SHA),
+  grader_sha256: match(SHA),
+  harness: match(WORD),
+  harness_version: match(WORD),
+  model: match(MODEL_ID),
+  effort: match(WORD),
+  trial: int(1),
+  outcome: oneOf(["pass", "fail", "invalid"]),
+  invalid_reason: oneOf(INVALID_REASONS),
+  failure_class: oneOf(FAILURE_CLASSES),
+  metrics: (v) => checkFields(v, METRIC_CHECKS).length === 0,
+  diff_sha256: match(SHA),
+};
+const CALIBRATION: Record<keyof Calibration, Check> = {
+  schema: (v) => v === 2,
+  kind: (v) => v === "calibration",
+  task: match(TASK_ID),
+  model: match(MODEL_ID),
+  harness: match(WORD),
+  effort: match(WORD),
+  k: int(0),
+  n: int(1),
+  status: oneOf(["ok", "ceiling", "floor"]),
+};
+const AUDIT: Record<keyof Audit, Check> = {
+  schema: (v) => v === 2,
+  kind: (v) => v === "audit",
+  run: match(RUN),
+  task: match(TASK_ID),
+  arm: match(WORD),
+  trial: int(1),
+  reviewer: match(MODEL_ID),
+  verdict: oneOf(["correct", "incorrect", "unknown"]),
+};
+const GRADER_CHECK: Record<keyof GraderCheck, Check> = {
+  schema: (v) => v === 2,
+  kind: (v) => v === "grader-check",
+  task: match(TASK_ID),
+  grader_sha256: match(SHA),
+  good_pass: int(0),
+  good_total: int(1),
+  bad_fail: int(0),
+  bad_total: int(1),
+};
+
+/** The G3 status that k passes of n calibration trials earn: ok iff 0.2 <= k/n <= 0.8. */
+export function calibrationStatus(k: number, n: number): Calibration["status"] {
+  const rate = k / n;
+  return rate < 0.2 ? "floor" : rate > 0.8 ? "ceiling" : "ok";
+}
+
+/** True when the grader passed every good reference patch and failed every bad one (G2). */
+export const graderCheckPasses = (c: GraderCheck): boolean => c.good_pass === c.good_total && c.bad_fail === c.bad_total;
+
+/** Problems with one parsed ledger line on its own. An empty list means the shape is valid. */
+export function validateLedgerLine(value: unknown): string[] {
+  const kind = typeof value === "object" && value !== null ? (value as { kind?: unknown }).kind : undefined;
+  if (kind === "prereg") {
+    const errors = checkFields(value, PREREG, new Set(["margin_pp"]));
+    if (errors.length) return errors;
+    const p = value as Prereg;
+    if (!p.run.startsWith(`${p.date}-`)) errors.push("run must start with the date");
+    if (!p.arms.includes("rig") || !p.arms.includes("none")) errors.push("arms must include rig and none");
+    return errors;
+  }
+  if (kind === "trial") {
+    const errors = checkFields(value, TRIAL, new Set(["invalid_reason", "failure_class"]));
+    if (errors.length) return errors;
+    const t = value as Record<string, unknown>;
+    if (("invalid_reason" in t) !== (t.outcome === "invalid")) errors.push("invalid_reason comes only, and always, with outcome invalid");
+    if (("failure_class" in t) !== (t.outcome === "fail")) errors.push("failure_class comes only, and always, with outcome fail");
+    return errors;
+  }
+  if (kind === "calibration") {
+    const errors = checkFields(value, CALIBRATION);
+    if (errors.length) return errors;
+    const c = value as Calibration;
+    if (c.k > c.n) errors.push("k is larger than n");
+    else if (c.status !== calibrationStatus(c.k, c.n)) errors.push(`status must be ${calibrationStatus(c.k, c.n)} for k/n = ${c.k}/${c.n}`);
+    return errors;
+  }
+  if (kind === "audit") return checkFields(value, AUDIT);
+  if (kind === "grader-check") {
+    const errors = checkFields(value, GRADER_CHECK);
+    if (errors.length) return errors;
+    const g = value as GraderCheck;
+    if (g.good_pass > g.good_total) errors.push("good_pass is larger than good_total");
+    if (g.bad_fail > g.bad_total) errors.push("bad_fail is larger than bad_total");
+    return errors;
+  }
+  return ["kind must be prereg, trial, calibration, audit or grader-check"];
+}
+
+export const sameModel = (a: ModelSpec, b: ModelSpec): boolean => a.harness === b.harness && a.model === b.model && a.effort === b.effort;
+export const modelKey = (m: ModelSpec): string => `${m.harness}/${m.model}@${m.effort}`;
+const trialKey = (run: string, arm: string, task: string, trial: number, m?: ModelSpec): string =>
+  [run, arm, task, trial, m ? modelKey(m) : ""].join("|");
+
+/** Problems with a line given the lines before it: the links a trial or an audit must have to an earlier line. */
+function linkProblems(line: LedgerLine, preregs: Map<string, Prereg>, trials: Set<string>, audited: Set<string>, seen: Set<string>): string[] {
+  if (line.kind === "prereg") return preregs.has(line.run) ? [`run ${line.run} already has a prereg`] : [];
+  if (line.kind === "trial") {
+    const p = preregs.get(line.run);
+    if (!p) return [`run ${line.run} has no earlier prereg`];
+    const errors: string[] = [];
+    if (line.unit !== p.unit) errors.push(`unit ${line.unit} differs from the prereg unit ${p.unit}`);
+    if (!p.arms.includes(line.arm)) errors.push(`arm ${line.arm} is not in the prereg`);
+    if (!p.tasks.includes(line.task)) errors.push(`task ${line.task} is not in the prereg`);
+    if (!p.models.some((m) => m.harness === line.harness && m.effort === line.effort)) errors.push(`no prereg model runs on ${line.harness} at ${line.effort}`);
+    if (line.trial > p.trials_per_task) errors.push(`trial ${line.trial} is above trials_per_task ${p.trials_per_task}`);
+    if (seen.has(trialKey(line.run, line.arm, line.task, line.trial, line))) errors.push("duplicate of an earlier trial");
+    return errors;
+  }
+  if (line.kind === "audit") {
+    const key = trialKey(line.run, line.arm, line.task, line.trial);
+    if (!trials.has(key)) return [`audit names no earlier trial (${key})`];
+    if (audited.has(`${key}|${line.reviewer}`)) return ["duplicate of an earlier audit"];
+  }
+  return [];
+}
+
+/**
+ * Parse ledger.jsonl. Throws with the line number of the first line that is not valid JSON, fails the schema, breaks a
+ * link to an earlier line, or carries a private host, path or address. A missing margin_pp reads as 15.
+ */
+export function parseLedger(content: string): LedgerLine[] {
+  const lines: LedgerLine[] = [];
+  const preregs = new Map<string, Prereg>();
+  const trials = new Set<string>();
+  const seen = new Set<string>();
+  const audited = new Set<string>();
+  content.split("\n").forEach((raw, index) => {
+    if (raw === "") return;
+    const where = `ledger line ${index + 1}`;
+    const privacy = scanPrivacy(raw);
+    if (privacy.length) throw new Error(`${where}: ${privacy.join("; ")}`);
+    let value: unknown;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      throw new Error(`${where}: not valid JSON`);
+    }
+    const shape = validateLedgerLine(value);
+    if (shape.length) throw new Error(`${where}: ${shape.join("; ")}`);
+    const line = value as LedgerLine;
+    if (line.kind === "prereg" && !("margin_pp" in line)) (line as Prereg).margin_pp = 15;
+    const links = linkProblems(line, preregs, trials, audited, seen);
+    if (links.length) throw new Error(`${where}: ${links.join("; ")}`);
+    if (line.kind === "prereg") preregs.set(line.run, line);
+    if (line.kind === "trial") {
+      trials.add(trialKey(line.run, line.arm, line.task, line.trial));
+      seen.add(trialKey(line.run, line.arm, line.task, line.trial, line));
+    }
+    if (line.kind === "audit") audited.add(`${trialKey(line.run, line.arm, line.task, line.trial)}|${line.reviewer}`);
+    lines.push(line);
+  });
+  return lines;
+}
+
+export function readLedger(path: string): LedgerLine[] {
+  return parseLedger(readFileSync(path, "utf8"));
+}
+
+/** Why the git history of the ledger is not append-only, or null when it is. Same rule as the v1 history file. */
+export function ledgerGitProblem(root: string, file = LEDGER_FILE): string | null {
+  return historyGitProblem(root, file);
+}
+
+/** Problems with one parsed task.json. `dirName` is the name of its folder under evals/tasks/, which must equal the id. */
+export function validateTask(value: unknown, dirName?: string): string[] {
+  const errors = checkFields(value, {
+    id: match(TASK_ID),
+    type: oneOf(TASK_TYPES),
+    source: (v) => checkFields(v, { benchmark: text, instance: text, license: text }).length === 0,
+    prompt_file: match(REL_PATH),
+    grader_sha256: match(SHA),
+    gold_files: uniqueList(match(REL_PATH)),
+  });
+  if (errors.length) return errors;
+  if (dirName !== undefined && (value as Task).id !== dirName) errors.push(`id ${(value as Task).id} differs from its folder ${dirName}`);
+  return errors;
+}
+
+/** Parse a task.json. Throws with every problem when the file is not valid JSON or fails the schema. */
+export function parseTask(content: string, dirName?: string): Task {
+  let value: unknown;
+  try {
+    value = JSON.parse(content);
+  } catch {
+    throw new Error("task.json: not valid JSON");
+  }
+  const errors = validateTask(value, dirName);
+  if (errors.length) throw new Error(`task.json: ${errors.join("; ")}`);
+  return value as Task;
+}
