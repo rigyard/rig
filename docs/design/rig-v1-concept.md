@@ -336,7 +336,7 @@ A unit leaves the stack only through a reviewed `disable` in a pull request, nev
 |---|---|---|
 | 1. Subtract | Remove the v0 provider path: workflow providers, slots, the v0 `/craft` provider command, installed-plugin pins. | `npm test` passes with no provider code. |
 | 2. Mechanisms | Vendoring with root and excludes, the links check, the mode skill renderer, port records. | Each mechanism passes its unit and synthetic end-to-end tests. |
-| 3. First seed | The default config seeded from pstack `2776ddd` and gstack `b406820` into all four harnesses. | The first-seed end-to-end test passes, and a live Claude Code run uses the mode skill. |
+| 3. First seed | The default config seeded from pstack `2776ddd` and gstack `b406820` into all four harnesses of that time. Since 2026-11-27 there are five: Antigravity came in #76. | The first-seed end-to-end test passes, and a live Claude Code run uses the mode skill. |
 | 4. Breadth | Business steps, an OpenSpec artifact pack, a team config repo template, more gstack ports, the evidence ledger and the first effect pilot. | Each item has its own plan. |
 
 The v0 `/craft` was the provider entry command. Phase 1 removes it. The v1 `/craft` is the mode skill, and phase 2 adds it.

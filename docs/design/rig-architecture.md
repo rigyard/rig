@@ -1,6 +1,6 @@
 # rig v0 architecture
 
-Status: v0 architecture, 2026-11-04. Updated 2026-11-05 for what the merged PRs changed. It turns design Draft v4 and the Accepted decisions 0001 to 0024 into data shapes, module boundaries and a type sketch. It contains no implementation code. Section [What changes from Draft v4](#14-what-changes-from-draft-v4) lists each delta and its reason. The slice plan is in [v0 slices](../archive/v0-slices.md).
+Status: v0 architecture, 2026-11-04. Updated 2026-11-05 for what the merged PRs changed, and on 2026-11-29 for the ten gate checks and the fifth harness, Antigravity. It turns design Draft v4 and the Accepted decisions 0001 to 0024 into data shapes, module boundaries and a type sketch. It contains no implementation code. Section [What changes from Draft v4](#14-what-changes-from-draft-v4) lists each delta and its reason. The slice plan is in [v0 slices](../archive/v0-slices.md).
 
 Measured values come from one machine. They show shapes, not targets.
 
@@ -1199,7 +1199,7 @@ The order is compose, render, gate, plan, apply. The draft wording says compose,
 | `loadWorld` | env, both config roots, facts files | `World`, frozen | schemas, closed keys, enums, cross-field rules (for example `project` scope needs `projects`), `E_SCOPE_MODE`, overlay adds only, ack fields, state root inside `$HOME` and outside read-sets | no: reads |
 | `compose` | `World` | `Stack` | core seal membership, `E_CLASH`, `E_CORE_SHADOW`, `E_SLOT_TWICE`, disable and replace targets exist | yes |
 | `render` | `Stack`, `World` | `Desired` | `E_READSET`, scope absence per harness (info), `E_SAME_FAMILY`, `E_TERM_*`, name lint (name equals folder, `^[a-z0-9]+(-[a-z0-9]+)*$`, 64 chars or fewer), dangling relative links | yes |
-| `gate` | `Stack`, `Desired`, `World` | findings, `blocked` | the eight checks, acks and their expiry | yes (the OSV cache is in `World`) |
+| `gate` | `Stack`, `Desired`, `World` | findings, `blocked` | the ten checks, acks and their expiry | yes (the OSV cache is in `World`) |
 | observe | `Desired` paths, `installed.json` paths | current bytes, modes, realpaths | containment of each path | no: reads |
 | `plan` | `Desired`, observed, installed, findings | `Plan` | adopt, drift, `E_LOCATOR`, `E_JSON_ROUNDTRIP` | yes |
 | `apply` | `Plan` | journal, files, `installed.json` | before-sha re-check per op, containment again | no: writes |
@@ -1351,12 +1351,14 @@ One registry table in `lib/gate.ts`. `plan` output and this table derive from it
 | `exec` | sources | exec bit, shebang, script extension, binary magic, `hooks.json`, `.mcp.json`, `package.json` scripts, symlinks in a pack | block | yes |
 | `secret` | sources, rendered | secret patterns. Sub-rule `private_terms`: an overlay term inside a repo pack. | block | yes |
 | `unicode` | sources, rendered | hidden Unicode (zero-width, bidi), pipe-to-shell, eval of fetched data (block). Injection phrases (warn) | block, warn | yes |
+| `links` | rendered | a relative Markdown link in an owned `.md` file that does not resolve to an owned path of the same harness | block | yes |
+| `mode` | the hub and the playbooks of the mode skill | a unit name that no kept unit has and the allowlist does not hold (`E_MODE_NAME`). A name of a unit that `disable` removed is an info line | block, info | yes |
 | `license` | sources | missing or disallowed license | block | yes |
 | `cve` | packs with a dependency manifest | high or critical advisory in the OSV cache. No scanner and no cached result (block, see open questions) | block | yes |
 | `telemetry` | provider and pin records | `default_on` and neither `DO_NOT_TRACK` nor a listed opt-out var set | warn | no: set the var |
 | `budget` | rendered bytes plus always-on files rig can read | description above the harness cap (block), above 300 chars (warn), always-on tokens, listing chars, body size, co-load, cache-bust lint, reference depth, instruction file above the harness limit (block) | block, warn | no |
 
-`private_terms` sits inside `secret`, with the same severity, so the binding list stays at eight checks. The gate never runs hooks: hook output cost comes from transcripts in `rig stats`. Tokens are estimated at 4 characters per token.
+`private_terms` sits inside `secret`, with the same severity, so it adds no check of its own. The registry holds ten checks: the eight of v0 plus `links` and `mode`. The gate never runs hooks: hook output cost comes from transcripts in `rig stats`. Tokens are estimated at 4 characters per token.
 
 The OSV refresh runs only inside `rig pack add` and `rig pin check`. `plan` and `apply` read `cache/osv/` offline. Network therefore lives in two commands.
 
@@ -1449,7 +1451,7 @@ Each row is a real delta against Draft v4. Rows marked "decision update" also di
 
 ### Problem
 
-rig installs pinned copies of agent units into four harnesses whose files it shares with people, harnesses and other tools. Three facts make the shape hard. First, the model-bearing files are foreign: a rules file people maintain, a YAML file the harness rewrites, a model rule another tool regenerates. rig may change only the model and effort tokens in them. Second, Cursor reads every skill dir that Claude Code and Codex read, so a naive copy shows up twice. Third, every write must survive a crash and be undoable byte-exact, with no context inference and no write into any repository. The binding limits: 7 commands, eight gate checks, no code plugins, no skip flag, network in two commands.
+rig installs pinned copies of agent units into five harnesses whose files it shares with people, harnesses and other tools. Three facts make the shape hard. First, the model-bearing files are foreign: a rules file people maintain, a YAML file the harness rewrites, a model rule another tool regenerates. rig may change only the model and effort tokens in them. Second, Cursor reads every skill dir that Claude Code and Codex read, so a naive copy shows up twice. Third, every write must survive a crash and be undoable byte-exact, with no context inference and no write into any repository. The binding limits: 7 commands, eight gate checks, no code plugins, no skip flag, network in two commands.
 
 ### Usage
 

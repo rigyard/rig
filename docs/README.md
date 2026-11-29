@@ -32,6 +32,9 @@ To use rig, read [the rig guide](guide/README.md), [the CLI and repository refer
 | [research/2026-11-04-harness-surfaces.md](research/2026-11-04-harness-surfaces.md) | Research record | Claude Code, Codex, omp, Cursor, pi and Hermes formats, install, namespacing, budgets, model config, adapter fields. |
 | [research/2026-11-04-upstreams.md](research/2026-11-04-upstreams.md) | Research record | pstack, gstack, cursor/plugins, superpowers and OpenSpec, and the writing chain comparison. |
 | [research/2026-11-04-routing-and-context.md](research/2026-11-04-routing-and-context.md) | Research record | Router evidence, harness-native routing, context and caching, proposed budgets, scanner survey, observability sources. |
+| [research/2026-11-05-probes-claude.md](research/2026-11-05-probes-claude.md) | Probe record | Slice 0 probes of Claude Code 2.1.318. Raw verdicts in `probes/results/claude.json`. |
+| [research/2026-11-05-probes-cursor-codex.md](research/2026-11-05-probes-cursor-codex.md) | Probe record | Slice 0 probes of Cursor Agent and the Codex CLI. Raw verdicts in `probes/results/cursor-codex.json`. |
+| [research/2026-11-05-probes-omp.md](research/2026-11-05-probes-omp.md) | Probe record | Slice 0 probes of omp 18.16.0. Raw verdicts in `probes/results/omp.json`. |
 
 ## Decision log
 
@@ -45,10 +48,10 @@ The v1 concept supersedes 0007 to 0010 (workflow providers, step-slots, the rout
 | [0004](decisions/0004-packs-and-targets-as-data.md) | Proposed | Packs and targets are data, no code plugins. |
 | [0005](decisions/0005-sealed-core.md) | Proposed | A named, sealed core with four customization operations. |
 | [0006](decisions/0006-one-gate-before-apply.md) | Proposed | One gate before every write, no skip flag. |
-| [0007](decisions/0007-workflow-providers-and-step-slots.md) | Proposed | One workflow provider per project, step-slots for narrow contracts. |
-| [0008](decisions/0008-per-project-provider-selection.md) | Accepted | Select the workflow provider per project, by explicit declaration only. |
-| [0009](decisions/0009-openspec-proof-restrictive-plugin-stretch.md) | Accepted (priority), threshold Proposed | OpenSpec proves pluggability, a restrictive SDLC plugin is a stretch. |
-| [0010](decisions/0010-router-slot-static-table.md) | Accepted | Router as a core slot with a static table and escalation. |
+| [0007](decisions/0007-workflow-providers-and-step-slots.md) | Superseded by the v1 concept. Was Proposed | One workflow provider per project, step-slots for narrow contracts. |
+| [0008](decisions/0008-per-project-provider-selection.md) | Superseded by the v1 concept. Was Accepted | Select the workflow provider per project, by explicit declaration only. |
+| [0009](decisions/0009-openspec-proof-restrictive-plugin-stretch.md) | Superseded by the v1 concept. Was Accepted (priority), threshold Proposed | OpenSpec proves pluggability, a restrictive SDLC plugin is a stretch. |
+| [0010](decisions/0010-router-slot-static-table.md) | Superseded by the v1 concept. Was Accepted | Router as a core slot with a static table and escalation. |
 | [0011](decisions/0011-one-model-table.md) | Accepted | One model table with fast swap, model and effort values only. |
 | [0012](decisions/0012-token-budgets-and-cache-bust-lint.md) | Proposed | Token budgets and a cache-bust lint in the gate. |
 | [0013](decisions/0013-reuse-pstack-principles.md) | Proposed | Reuse pstack principles in v0. |

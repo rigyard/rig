@@ -175,7 +175,7 @@ function skillCopy(ctx, unit, dir, owner, hidden) {
 
 function renderSkill(ctx, unit, hidden, copyOf = (dir: string, owner: string) => skillCopy(ctx, unit, dir, owner, hidden), anchored?: Record<string, string[]>) {
   // place() compares copies by the digest of each format owner's render, taken in that owner's first writable dir.
-  // Exact for a visible unit. For a hidden unit the hide set can differ between two dirs of one owner. In the v0
+  // Exact for a visible unit. For a hidden unit the hide set can differ between two dirs of one owner. In the target
   // records only Codex owns two dirs, and each hidden Codex copy carries the sidecar that no other owner's copy has.
   const digests = {};
   for (const owner of ctx.installed) {
