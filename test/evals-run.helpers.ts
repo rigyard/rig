@@ -76,7 +76,7 @@ export function world(instances: string[]): Sandbox {
   scenario(bin, {});
   const cfg: Config = {
     source, artifacts: join(root, "art"), work: join(root, "work"), ledger: join(root, "ledger.jsonl"), tasksDir: join(root, "tasks"), provider: PROVIDER,
-    model: MODEL, maxTimeS: 600, sandbox: false, omp: join(bin, "omp"), rig: join(bin, "rig"), keep: false,
+    model: MODEL, maxTimeS: 600, sandbox: false, modelHosts: [], omp: join(bin, "omp"), rig: join(bin, "rig"), keep: false,
   };
   return { root, source, bin, cfg };
 }

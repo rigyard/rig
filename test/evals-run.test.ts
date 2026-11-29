@@ -207,7 +207,7 @@ describe("many trials", () => {
 });
 
 describe("sandbox", () => {
-  const paths = { box: "/w/r/c/box", readable: ["/s/venvs/x"], denyRead: ["/home", "/s", "/w"], writable: ["/t", "/dev"], denyWrite: ["/s", "/w"] };
+  const paths = { box: "/w/r/c/box", readable: ["/s/venvs/x"], denyRead: ["/home", "/s", "/w"], writable: ["/t", "/dev"], denyWrite: ["/s", "/w"], proxyPort: 4321 };
 
   test("the profile denies the source and work roots, then allows the box and the ancestors of each allowed tree", () => {
     const p = sandboxProfile(paths);
@@ -216,7 +216,8 @@ describe("sandbox", () => {
     assert.ok(at('(allow file-read* (subpath "/w/r/c/box") (subpath "/s/venvs/x")') > at("(deny file-read*"));
     for (const a of ["/w/r/c", "/w/r", "/w", "/s/venvs", "/s", "/"]) assert.ok(p.includes(`(literal "${a}")`), a);
     assert.ok(at('(deny file-write* (subpath "/s") (subpath "/w"))') > at('(allow file-write* (subpath "/w/r/c/box") (subpath "/t")'));
-    assert.ok(p.trimEnd().endsWith('(allow file-write* (subpath "/w/r/c/box"))'));
+    assert.ok(at('(allow file-write* (subpath "/w/r/c/box"))') > at('(deny file-write* (subpath "/s")'));
+    assert.ok(at('(allow network-outbound (remote ip "localhost:4321"))') > at("(deny network-outbound)"));
   });
 
   test("sandbox-exec with the profile blocks the graders and sibling trials and allows the box", { skip: spawnSync("sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0 }, () => {
@@ -228,7 +229,7 @@ describe("sandbox", () => {
     writeFileSync(join(box, "mine.txt"), "mine");
     writeFileSync(join(sibling, "theirs.txt"), "theirs");
     const profile = join(s.root, "p.sb");
-    writeFileSync(profile, sandboxProfile({ box, readable: [], denyRead: [s.source, s.cfg.work], writable: ["/dev"], denyWrite: [s.source, s.cfg.work] }));
+    writeFileSync(profile, sandboxProfile({ box, readable: [], denyRead: [s.source, s.cfg.work], writable: ["/dev"], denyWrite: [s.source, s.cfg.work], proxyPort: 1 }));
     const sh = (cmd: string): number | null => spawnSync("sandbox-exec", ["-f", profile, "/bin/sh", "-c", cmd]).status;
     assert.equal(sh(`cat ${box}/mine.txt && touch ${box}/new.txt`), 0);
     assert.notEqual(sh(`cat ${s.source}/graders/acme__app-1/f2p.txt`), 0);
@@ -251,7 +252,7 @@ describe("sandbox", () => {
     const box = join(s.cfg.work, RUN, "fx1-none-1", "box");
     mkdirSync(box, { recursive: true });
     const profile = join(s.root, "p.sb");
-    writeFileSync(profile, sandboxProfile(trialSandbox(s.cfg, box, venv)));
+    writeFileSync(profile, sandboxProfile(trialSandbox(s.cfg, box, venv, 1)));
     const run = spawnSync("sandbox-exec", ["-f", profile, join(venv, "bin", "python")], { encoding: "utf8" });
     assert.equal(run.stdout.trim(), "py-ok", run.stderr);
   });

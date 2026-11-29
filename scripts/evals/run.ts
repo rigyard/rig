@@ -8,7 +8,8 @@
 // - RIG_EVAL_ARTIFACTS: where each trial writes diff.patch, final.txt, events.jsonl and the grader output.
 // - RIG_EVAL_WORK: the trial boxes, default <tmpdir>/rig-eval-work.
 // - RIG_EVAL_OMP, RIG_EVAL_RIG: the omp and rig commands, default omp and rig on PATH.
-// - RIG_EVAL_SANDBOX=0: run without sandbox-exec. Only for tests and for hosts without sandbox-exec.
+// - RIG_EVAL_SANDBOX=0: run without sandbox-exec and without the network proxy. Only for tests and for hosts without sandbox-exec.
+// - RIG_EVAL_MODEL_HOSTS: the host:port pairs of the model API, comma separated. The only network targets of a trial.
 // - OPENROUTER_API_KEY: passed to omp, never written anywhere.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -24,6 +25,7 @@ import {
   readLedger, type Task, type Trial, type TrialMetrics,
 } from "./ledger.ts";
 import { diffMetrics } from "./metrics.ts";
+import { parseHosts, type Proxy, startProxy } from "./proxy.ts";
 import { graderHash, TASKS_DIR } from "./tasks.ts";
 
 export const ARMS = ["none", "rig", "placebo"] as const;
@@ -32,6 +34,11 @@ export const HARNESS = "omp";
 export const TEST_HINT = "\n\nYou can run the tests with ./run-tests [pytest args].";
 /** omp print mode does not expand /craft. /skill:craft makes the agent read the craft skill with its read tool. */
 export const RIG_PREFIX = "/skill:craft ";
+/**
+ * The omp tools of a trial: local file, shell and subagent tools only. --no-tools drops MCP, extensions, custom tools
+ * and memory; web_search, eval (browser), find (judge model), lsp, debug and ask stay off.
+ */
+export const OMP_TOOLS = ["read", "edit", "write", "bash", "grep", "glob", "ast_edit", "task", "wait", "todo"] as const;
 /** The rig frame file of omp, relative to the rig home. */
 export const FRAME_FILE = ".omp/agent/AGENTS.md";
 /** ASCII only, so a cut at any byte keeps it valid. It says nothing about bugs, tests, callers, scope or checking work. */
@@ -60,6 +67,8 @@ export type Config = {
   thinking?: string;
   maxTimeS: number;
   sandbox: boolean;
+  /** The host:port pairs the proxy tunnels to. Required when sandbox is on. */
+  modelHosts: string[];
   omp: string;
   rig: string;
   keep: boolean;
@@ -114,12 +123,19 @@ export type SandboxPaths = {
   writable: string[];
   /** Trees inside `writable` or `readable` that writes may still not reach. */
   denyWrite: string[];
+  /** The port of the trial proxy on 127.0.0.1: the only network target the profile allows. */
+  proxyPort: number;
 };
+/** Commands that make other, unsandboxed apps act for the caller (Apple Events, LaunchServices). */
+const DENY_EXEC = ["/usr/bin/osascript", "/usr/bin/open"];
 
 const sbString = (p: string): string => `"${p.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 const subpaths = (paths: string[]): string => paths.map((p) => ` (subpath ${sbString(p)})`).join("");
 
-/** The sandbox-exec profile of one trial. Later rules win, so each allow comes after the deny it narrows. */
+/**
+ * The sandbox-exec profile of one trial. Later rules win, so each allow comes after the deny it narrows. Outbound
+ * network, TCP, UDP and unix sockets alike, reaches only the trial proxy port on the loopback address.
+ */
 export function sandboxProfile(p: SandboxPaths): string {
   const allowRead = [p.box, ...p.readable];
   const literals = [...new Set(allowRead.flatMap(ancestors))].map((a) => ` (literal ${sbString(a)})`).join("");
@@ -132,6 +148,9 @@ export function sandboxProfile(p: SandboxPaths): string {
     `(allow file-write*${subpaths([p.box, ...p.writable])})`,
     `(deny file-write*${subpaths(p.denyWrite)})`,
     `(allow file-write*${subpaths([p.box])})`,
+    "(deny network-outbound)",
+    `(allow network-outbound (remote ip "localhost:${p.proxyPort}"))`,
+    `(deny process-exec${DENY_EXEC.map((c) => ` (literal ${sbString(c)})`).join("")})`,
     "",
   ].join("\n");
 }
@@ -160,7 +179,7 @@ export function pythonDirs(venv: string): string[] {
  * The sandbox paths of one trial box. The omp install gets no allow rule: it must sit outside the denied trees, and
  * an omp under the home fails as an infra-error instead of widening the sandbox.
  */
-export function trialSandbox(cfg: Pick<Config, "source" | "work" | "artifacts">, box: string, venv: string): SandboxPaths {
+export function trialSandbox(cfg: Pick<Config, "source" | "work" | "artifacts">, box: string, venv: string, proxyPort: number): SandboxPaths {
   const home = real(homedir());
   return {
     box: real(box),
@@ -168,6 +187,7 @@ export function trialSandbox(cfg: Pick<Config, "source" | "work" | "artifacts">,
     denyRead: [home, dirname(home), real(cfg.source), real(cfg.work), real(cfg.artifacts)],
     writable: [...userTempRoot(), "/dev"],
     denyWrite: [real(cfg.source), real(cfg.work), real(cfg.artifacts)],
+    proxyPort,
   };
 }
 
@@ -412,6 +432,28 @@ export function buildTemplate(cfg: Pick<Config, "rig">, dir: string): Template {
   return { home: dir, frameBytes: statSync(frame).size };
 }
 
+/** The omp command line of a trial, without the sandbox-exec prefix. */
+export const ompArgs = (cfg: Pick<Config, "model" | "thinking" | "maxTimeS">, prompt: string): string[] => [
+  "-p", "--mode", "json", "--no-session", "--model", cfg.model, ...(cfg.thinking ? [`--thinking=${cfg.thinking}`] : []), "--max-time", String(cfg.maxTimeS),
+  "--no-tools", `--tools=${OMP_TOOLS.join(",")}`, "--no-lsp", "--offline", prompt,
+];
+
+/**
+ * The proxy variables of a trial, in both cases: curl reads only the lower-case http_proxy. NO_PROXY is empty. The value
+ * has no scheme: omp (Bun) and curl both read a bare host:port as an HTTP proxy.
+ */
+export function proxyEnv(port: number): NodeJS.ProcessEnv {
+  const url = `127.0.0.1:${port}`;
+  const out: NodeJS.ProcessEnv = {};
+  for (const name of ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"]) {
+    out[name] = url;
+    out[name.toLowerCase()] = url;
+  }
+  out.NO_PROXY = "";
+  out.no_proxy = "";
+  return out;
+}
+
 export const cellName = (task: string, arm: string, trial: number): string => `${task}-${arm}-${trial}`;
 
 /** Run one trial and write its artifacts. Returns the ledger line; the caller appends it. */
@@ -449,24 +491,30 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
   }
 
   const prompt = armPrompt(arm, readFileSync(join(cfg.source, task.prompt_file), "utf8"));
-  const ompArgs = ["-p", "--mode", "json", "--no-session", "--model", cfg.model, ...(cfg.thinking ? [`--thinking=${cfg.thinking}`] : []), "--max-time", String(cfg.maxTimeS), prompt];
   const env: NodeJS.ProcessEnv = { PATH: [dirname(cfg.omp), "/usr/bin", "/bin"].join(delimiter), HOME: join(box, "home"), TMPDIR: join(box, "tmp"), PI_CODING_AGENT_DIR: agentDir };
   if (process.env.OPENROUTER_API_KEY) env.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
   let cmd = cfg.omp;
-  let args = ompArgs;
-  if (cfg.sandbox) {
-    const profile = sandboxProfile(trialSandbox(cfg, box, venv));
-    writeFileSync(join(root, "sandbox.sb"), profile);
-    const python = join(venv, "bin", "python");
-    // A profile that blocks the venv lets the trial run with no way to run the tests. Refuse it before omp starts.
-    if (existsSync(python) && spawnSync("sandbox-exec", ["-f", join(root, "sandbox.sb"), python, "-c", ""], { cwd: dir }).status !== 0) {
-      throw new Error(`the sandbox profile blocks the venv python of ${instance}`);
-    }
-    cmd = "sandbox-exec";
-    args = ["-f", join(root, "sandbox.sb"), cfg.omp, ...ompArgs];
-  }
+  let args = ompArgs(cfg, prompt);
+  // One proxy per trial, so its log and the network_denied count belong to this trial alone.
+  const proxy: Proxy | undefined = cfg.sandbox ? await startProxy(cfg.modelHosts, join(root, "proxy.jsonl")) : undefined;
   const events = join(root, "events.jsonl");
-  const omp = await exec(cmd, args, { cwd: dir, env, stdout: events, stderr: join(root, "stderr.log"), timeoutS: cfg.maxTimeS + 120 });
+  let omp: Exit;
+  try {
+    if (proxy) {
+      Object.assign(env, proxyEnv(proxy.port));
+      writeFileSync(join(root, "sandbox.sb"), sandboxProfile(trialSandbox(cfg, box, venv, proxy.port)));
+      const python = join(venv, "bin", "python");
+      // A profile that blocks the venv lets the trial run with no way to run the tests. Refuse it before omp starts.
+      if (existsSync(python) && spawnSync("sandbox-exec", ["-f", join(root, "sandbox.sb"), python, "-c", ""], { cwd: dir }).status !== 0) {
+        throw new Error(`the sandbox profile blocks the venv python of ${instance}`);
+      }
+      cmd = "sandbox-exec";
+      args = ["-f", join(root, "sandbox.sb"), cfg.omp, ...args];
+    }
+    omp = await exec(cmd, args, { cwd: dir, env, stdout: events, stderr: join(root, "stderr.log"), timeoutS: cfg.maxTimeS + 120 });
+  } finally {
+    await proxy?.close();
+  }
 
   git(dir, ["add", "-A"]);
   const diff = git(dir, ["diff", "--cached", base]);
@@ -500,6 +548,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
     cache_write_tokens: sum((u) => u.cacheWrite),
     wall_s: omp.wallS,
     turns: ev.assistants.length,
+    network_denied: proxy ? proxy.attempts.filter((a) => !a.allowed).length : null,
     ...diffM,
   };
   const written = new Set(diff.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1).trim()));
@@ -522,7 +571,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
   const out = join(cfg.artifacts, spec.run, cell);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  for (const f of ["diff.patch", "events.jsonl", "stderr.log", "grade.out", "grade.out.err", "grade.json"]) if (existsSync(join(root, f))) copyFileSync(join(root, f), join(out, f));
+  for (const f of ["diff.patch", "events.jsonl", "stderr.log", "grade.out", "grade.out.err", "grade.json", "proxy.jsonl"]) if (existsSync(join(root, f))) copyFileSync(join(root, f), join(out, f));
   writeFileSync(join(out, "final.txt"), finalText(ev));
   if (!cfg.keep) rmSync(root, { recursive: true, force: true });
   return line;
@@ -659,6 +708,8 @@ export function configFrom(v: Values, env: NodeJS.ProcessEnv, model: ModelSpec |
   const repo = fileURLToPath(new URL("../..", import.meta.url));
   const sandbox = env.RIG_EVAL_SANDBOX !== "0";
   if (sandbox && spawnSync("which", ["sandbox-exec"]).status !== 0) throw new Error("sandbox-exec is missing. Set RIG_EVAL_SANDBOX=0 to run trials without isolation.");
+  const modelHosts = parseHosts(env.RIG_EVAL_MODEL_HOSTS);
+  if (sandbox && modelHosts.length === 0) throw new Error("missing RIG_EVAL_MODEL_HOSTS: the host:port pairs of the model API, the only network targets of a trial");
   const thinking = v.thinking ?? (model && model.effort !== "default" ? model.effort : undefined);
   return {
     source: resolve(need(env.RIG_EVAL_SWE_DIR, "RIG_EVAL_SWE_DIR")),
@@ -671,6 +722,7 @@ export function configFrom(v: Values, env: NodeJS.ProcessEnv, model: ModelSpec |
     thinking: thinking === "default" ? undefined : thinking,
     maxTimeS: parseDuration(v["max-time"] ?? "10m"),
     sandbox,
+    modelHosts,
     omp: which(env.RIG_EVAL_OMP ?? "omp", env.PATH),
     rig: env.RIG_EVAL_RIG ?? "rig",
     keep: v.keep ?? false,

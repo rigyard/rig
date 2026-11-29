@@ -11,7 +11,7 @@ export const LEDGER_FILE = "evals/ledger.jsonl";
 
 export const METRIC_FIELDS = [
   "cost_usd", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "wall_s", "turns", "files_changed", "lines_added",
-  "lines_removed", "complexity_delta", "comment_density", "one_caller_defs", "out_of_scope_files", "test_edits", "debug_lines",
+  "lines_removed", "complexity_delta", "comment_density", "one_caller_defs", "out_of_scope_files", "test_edits", "debug_lines", "network_denied",
 ] as const;
 export type MetricField = (typeof METRIC_FIELDS)[number];
 /** The metrics of doc-grade.ts. A trial carries all of them, or none when its task type is not documentation. */
@@ -202,6 +202,7 @@ const METRIC_CHECKS: Record<MetricField, Check> = {
   out_of_scope_files: count,
   test_edits: count,
   debug_lines: count,
+  network_denied: count,
 };
 const DOC_METRIC_CHECKS: Record<DocMetricField, Check> = {
   facts_found: int(0),

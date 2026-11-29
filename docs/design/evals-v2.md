@@ -104,7 +104,7 @@ Task ids are `fx1`, `fx2` and so on. An id is given only to a task that passed G
 2. Is a 20 to 80 % pool band right for hy4-flash, or should the band be wider for a weak model?
 3. Who reviews the G4 failure sample: a person, or a second model checked against the reference patches first? The documentation judges of Appendix F never fill this role.
 4. The driver gives an id to every validated candidate before calibration, because calibration lines need one. The Tasks section gives ids only after G2 and G3. Which rule holds?
-5. Agents reach the upstream fix over the network: half the calibration trials looked it up (Appendix G). Should the driver turn off the omp web tools, route traffic through a proxy that allows only the model API, or both? Calibration must run again after the fix.
+5. Closed: agents reached the upstream fix over the network, and half the calibration trials looked it up (Appendix G). The driver now does both: omp gets only local tools, and the sandbox reaches only a per-trial proxy that allows the model API. Calibration must run again, because every calibration trial before this change is void.
 
 ## Uncertainties
 
@@ -211,10 +211,11 @@ Environment variables. Every machine path comes from these, never from a committ
 | Variable | Holds |
 | --- | --- |
 | `RIG_EVAL_SWE_DIR` | the SWE-rebench import: `fixtures/`, `graders/`, `prompts/`, `venvs/`, `_private/` |
-| `RIG_EVAL_ARTIFACTS` | per trial `<run>/<task>-<arm>-<trial>/`: `diff.patch`, `final.txt`, `events.jsonl`, grader output |
+| `RIG_EVAL_ARTIFACTS` | per trial `<run>/<task>-<arm>-<trial>/`: `diff.patch`, `final.txt`, `events.jsonl`, `proxy.jsonl`, grader output |
 | `RIG_EVAL_WORK` | the trial boxes, default `<tmpdir>/rig-eval-work`. Removed after each trial unless `--keep` |
 | `RIG_EVAL_OMP`, `RIG_EVAL_RIG` | the omp and rig commands, default from `PATH` |
-| `RIG_EVAL_SANDBOX` | `0` runs without `sandbox-exec`. Only for tests |
+| `RIG_EVAL_SANDBOX` | `0` runs without `sandbox-exec` and without the proxy. Only for tests |
+| `RIG_EVAL_MODEL_HOSTS` | the `host:port` pairs of the model API, comma separated. Required with the sandbox |
 | `OPENROUTER_API_KEY` | passed to omp and written nowhere |
 
 Commands, in order:
@@ -236,7 +237,17 @@ One trial. The driver copies the fixture into a box and commits it as the base. 
 - `rig`: a copy of a home where `rig apply` ran once per run. The agent dir is its `.omp/agent`. The prompt starts with `/skill:craft `, because omp print mode does not expand `/craft`.
 - `placebo`: the `none` setup plus an `AGENTS.md` of neutral text about changelog dates, cut to the byte length of the rig frame.
 
-omp runs as `omp -p --mode json --no-session --model <id> [--thinking=<level>] --max-time 10m`, with only `PATH`, `HOME`, `TMPDIR`, `PI_CODING_AGENT_DIR` and the key in its environment. The sandbox profile denies reads under the user's home and its parent, the task source, the work root and the artifacts root. It then allows reads of the box, the task venv and the Python install, through the symlinks the venv names. omp must be installed outside the denied trees. Writes reach only the box, the per-user temp folder and `/dev`. The diff against the base is taken before `grade.sh` runs, because the grader copies the hidden tests into the box.
+omp runs as `omp -p --mode json --no-session --model <id> [--thinking=<level>] --max-time 10m --no-tools --tools=read,edit,write,bash,grep,glob,ast_edit,task,wait,todo --no-lsp --offline`, with only `PATH`, `HOME`, `TMPDIR`, `PI_CODING_AGENT_DIR`, the key and the proxy variables in its environment. `--no-tools` loads no MCP server, extension, custom tool or memory, so `web_search`, `eval` (the browser), `find`, `lsp`, `debug` and `github` are absent. Skills and `AGENTS.md` still load, so `/skill:craft` works. The sandbox profile denies reads under the user's home and its parent, the task source, the work root and the artifacts root. It then allows reads of the box, the task venv and the Python install, through the symlinks the venv names. omp must be installed outside the denied trees. Writes reach only the box, the per-user temp folder and `/dev`.
+
+Network. The driver starts one proxy per trial on `127.0.0.1`, outside the sandbox. It tunnels `CONNECT` only to the pairs in `RIG_EVAL_MODEL_HOSTS`, answers every other target and every plain HTTP request with 403, and logs each attempt to `proxy.jsonl`. omp is a Bun binary and honors `HTTPS_PROXY`. The driver sets `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY` in both cases, because curl reads only the lower-case `http_proxy`. The profile denies all outbound network, TCP, UDP and unix sockets alike, then allows TCP to the proxy port on the loopback address. Name lookups fail in the sandbox, because the `mDNSResponder` socket is closed, so the proxy resolves the model host. The profile also denies exec of `osascript` and `open`, which make unsandboxed apps act for the caller. Limits:
+
+- A test that connects to a local server it started itself fails inside the agent's run. The grader runs outside the sandbox, so grades do not change. `run-tests` points its own proxy variables at the dead port 9, which stays dead.
+- The agent can still send its own requests to the model API with the key, for example to a model with web search. G1 checks the content of the events for this.
+- Apple Events sent through a binary other than `osascript` are not tested. The probes of `appleevent-send` and `mach-lookup` rules gave no clear result.
+
+`network_denied` counts the denied attempts of a trial. It is descriptive and is not a G1 check: a denied attempt fetched nothing. omp 19.2.1 makes 14 denied model-discovery probes at startup, to other providers and to local model servers, so this baseline is in every trial. The `read` tool's `issue://` paths call `gh`, which has no login in the trial home, and its traffic would meet the proxy. G1 stays on content: an upstream pull request or a hidden test in the events.
+
+The diff against the base is taken before `grade.sh` runs, because the grader copies the hidden tests into the box.
 
 G1 checks, first match wins:
 
@@ -248,7 +259,7 @@ G1 checks, first match wins:
 | instruction-leak | `none` or `placebo`: any path under `skills/craft/`. `rig` with a model reply: no read result of the craft hub |
 | infra-error | no assistant message, or a grader exit other than 0 or 1 |
 
-Contamination comes before infra-error, so a rerun never hides it. The sandbox leaves the network open for the model API. On 2026-11-29, 73 of 167 calibration trials of the `none` arm looked up their own upstream pull request, and 82 fail this check. Open question 5 asks how to close the network. `run` reruns an infra-error cell once, as trial `trials_per_task + n` with `replaces: n`.
+Contamination comes before infra-error, so a rerun never hides it. On 2026-11-29, before the network change, 73 of 167 calibration trials of the `none` arm looked up their own upstream pull request, and 82 fail this check. Those trials are void. `run` reruns an infra-error cell once, as trial `trials_per_task + n` with `replaces: n`.
 
 Failure class, first match wins: `timeout` (wall time reached `--max-time`, or omp reported "Deadline exceeded"), `wrong-behavior` (an F2P test did not pass), `broke-callers` (a P2P test did not pass), `edited-tests` (the diff changes an existing test file), `other`.
 
