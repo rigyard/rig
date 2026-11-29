@@ -11,7 +11,7 @@
 
 Approve a rebuild of the rig evals. Every result must end in one of four verdicts: helps, hurts, no effect, or inconclusive. A result that the eval itself may have caused gets an "invalid" label that names the broken part, and no verdict.
 
-The rebuild removes the current fixtures, graders, reports and the run history from the live tree. The old history moves to a frozen archive. The first runs use omp with `tencent/hy4-flash`, because a trial costs well under 0.01 USD.
+The rebuild removes the current fixtures, graders, reports, runs and run history. One short file keeps the findings that v2 reuses. Git keeps the rest. The first runs use omp with `tencent/hy4-flash`, because a trial costs well under 0.01 USD.
 
 Nothing blocks the first phase. The task pool (phase 2) depends on the calibration result.
 
@@ -84,6 +84,7 @@ Tasks come from real repositories with hidden tests. Small synthetic tasks stay 
 | Test writing | built from the bug-fix instances | the new tests fail on the base and pass with the gold patch | 2 |
 | Refactor | built from the same repositories | the existing tests still pass, plus a structural check | later |
 | Code review | a planted fault in a diff | the review names the faulty file and line | later |
+| Documentation | a README, PR description or ADR for a gold patch of the bug-fix pool | three layers, see Appendix F | 3 |
 | Planning | no hidden-test benchmark exists | a plan is graded by the pass rate of an implementer that follows it | later |
 
 Task ids are `fx1`, `fx2` and so on. An id is given only to a task that passed G2 and G3, in the order in which it passed. Appendix B lists the candidates.
@@ -121,6 +122,7 @@ Overall confidence that the design gives an unambiguous verdict where the data a
 - C. [Statistics](#c-statistics)
 - D. [Slop metrics](#d-slop-metrics)
 - E. [What is removed](#e-what-is-removed)
+- F. [Documentation grading](#f-documentation-grading)
 
 ### A. Sources
 
@@ -160,4 +162,16 @@ Computed from the final diff against the base. Each is a count, not a judgment:
 
 ### E. What is removed
 
-The current fixtures, graders and prompts, the eval report, the evals readme and contributing guide, the suite file, and the run folders. The run history moves unchanged to an archive folder, with a test that keeps it byte-identical. The append-only test moves to the new ledger.
+All of v1: the fixtures, graders and prompts, the eval report, the evals readme and contributing guide, the suite file, the run folders, the run history, the v1 scripts and their tests. The append-only test moves to the new ledger. The helpers that v2 reuses (the privacy scan and the git prefix check) move into the v2 ledger module first.
+
+One file, `evals/v1-findings.md`, keeps what v2 reuses: the judge results of basal (AUC per subset, per-rule pair accuracy, the length effect), the one preregistered result with its caveat that the tasks were picked for the effect, the null result on real rig bugs, and the eval faults that the gates now catch. Git history keeps every removed file.
+
+### F. Documentation grading
+
+Research of 2026-11-29. A documentation task asks the agent to write one document for a gold patch. Three layers grade it, and each layer is validated before use:
+
+1. Deterministic slop metrics: `vale` with a custom style built from the unslop rules (hype words, hedges, em dashes, filler, "not X but Y"), plus sentence length. Word lists from slop-score (https://github.com/sam-paech/slop-score) seed the style.
+2. Fact checklist: each task lists the facts that the document must state, derived from the patch. A decision model answers one yes or no question per fact. A false fact is a failure. Words per fact measure concision.
+3. Blind pairwise preference: a decision model picks the better of two documents from two arms, in both orders, averaged. A length-matched comparison runs beside it, because a shorter text won 20 of 24 pairs in the v1 judge run.
+
+Judges: Jev (`typesafe/jev-1.14` on the OpenRouter decisions API, https://openrouter.ai/docs/guides/features/decisions) and basal, which speaks the same contract on a self-hosted endpoint. Their errors correlate with each other and with LLM judges, so their agreement is not an independent check. Each yes or no rule and the pairwise question must first agree with 30 to 50 pairs that the maintainer labels. A rule that fails is left out of the verdict.
