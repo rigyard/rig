@@ -932,7 +932,7 @@ export function effective(world) { throw new Error("not implemented"); }
 ```js
 // lib/gate.ts — public: gate, refreshOsv
 
-/** @typedef {"pin"|"exec"|"secret"|"unicode"|"license"|"cve"|"telemetry"|"budget"} CheckId */
+/** @typedef {"pin"|"exec"|"secret"|"unicode"|"links"|"mode"|"license"|"cve"|"telemetry"|"budget"} CheckId */
 /** @typedef {{check: CheckId, severity: "block"|"warn"|"info", pack: string, path: string, evidence: string, id: string, acked: boolean, stanza: string | null}} Finding */
 
 /** Run every registered check over sources and rendered bytes. Pure over its inputs; reads the OSV cache from world.
@@ -1343,7 +1343,7 @@ The harness can still write between the before-sha re-check and the rename. That
 
 ## 10. Gate
 
-One registry table in `lib/gate.ts`. `plan` output and this table derive from it. A test fails when they differ.
+One registry table in `lib/gate/registry.ts` holds the checks, and `plan` output derives from it. The table below is the v0 table plus the later `links` and `mode` rows. Where the two differ, the registry is current.
 
 | Check | Runs on | Finds | Severity | Ackable |
 |---|---|---|---|---|

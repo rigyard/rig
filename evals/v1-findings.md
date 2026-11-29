@@ -24,9 +24,9 @@ Run `2026-11-11-judge-prose` used 24 matched pairs of prose: a compliant text an
 | R3, concrete words | 8 of 8 | 8 of 8 |
 | All 24 pairs | 19 of 24, AUC 0.85 | 21 of 24, AUC 0.74 |
 
-The length effect: in 20 of the 24 pairs the compliant text was also the shorter one. So the rule "the shorter text wins" alone also scores 20 of 24. The v1 concept design records this count, and the run files do not. A judge result on these pairs can therefore measure length and not the rule.
+There is a length effect. In 20 of the 24 pairs the compliant text was also the shorter one. So the rule "the shorter text wins" alone also scores 20 of 24. The v1 concept design records this count, and the run files do not. A judge result on these pairs can therefore measure length and not the rule.
 
-What v2 takes from this: basal is usable per rule after a check like this one, not as a general prose grader. v2 never lets a judge score change a verdict.
+For v2, basal is usable per rule after a check like this one, not as a general prose grader. v2 never lets a judge score change a verdict.
 
 ## The one preregistered result
 
@@ -40,11 +40,11 @@ Run `2026-11-10-rule-bug-fix-callers` tested a short bug-fix rule: "When fixing 
 
 The preregistered contrast, rule minus placebo, had an interval above 0, so the run allowed the claim "the rule helps".
 
-Caveat: the tasks were picked for the effect. The rule was written after agents were seen to skip sibling call sites, and one grader was narrowed after a pilot run. The placebo scored below no rule, so it was not neutral. The result shows that a runner can detect a large effect. It does not show that the rule helps on other tasks.
+The tasks were picked for the effect. The rule was written after agents were seen to skip sibling call sites, and one grader was narrowed after a pilot run. The placebo scored below no rule, so it was not neutral. The result shows that a runner can detect a large effect. It does not show that the rule helps on other tasks.
 
 ## The null result on real rig bugs
 
-Run `2026-11-11-rule-bug-fix-callers-rig-history` repeated the test on three bugs from rig's own history, 12 trials per arm. One fixture, `rig-ab8d5ec`, was at the ceiling (none 12 of 12) and was left out of the primary pool. On the other two, `rig-d3dc4ce` and `rig-069847a`, none passed 20 of 24 and the rule passed 19 of 24. The placebo passed 18 of 24. The preregistered contrast, rule minus placebo, had an interval that includes 0. The run allows no claim that the rule generalizes. The design detects a difference of about 25 points or more, so this null is not evidence of no effect.
+Run `2026-11-11-rule-bug-fix-callers-rig-history` repeated the test on three bugs from rig's own history, 12 trials per arm. One fixture, `rig-ab8d5ec`, was at the ceiling (none 12 of 12) and was left out of the primary pool. On the other two, `rig-d3dc4ce` and `rig-069847a`, none passed 20 of 24 and the rule passed 19 of 24. A second placebo text, not comparable with the first, passed 18 of 24. The preregistered contrast, rule minus placebo, had an interval that includes 0. The run allows no claim that the rule generalizes. The design detects a difference of about 25 points or more, so this null is not evidence of no effect.
 
 ## The fx5 and fx6 smoke run
 
@@ -52,7 +52,7 @@ Run `2026-11-28-draft-fixtures-deepseek` had 3 trials per cell and showed the sa
 
 ## Eval faults that the v2 gates now catch
 
-- Graders rejected correct work twice: in `2026-11-10-rule-bug-fix-callers` one grader was narrowed after a pilot, and in `2026-11-28-draft-fixtures-deepseek` the graders were fixed after the first batch. Gate G2 now requires good and bad reference patches before a task runs.
+- Graders rejected correct work twice, and each fault surfaced only by hand after a run. The v2 design doc gives this count. The recorded grader changes are one grader narrowed after the pilot before `2026-11-10-rule-bug-fix-callers`, and the graders of `2026-11-28-draft-fixtures-deepseek`, fixed after a review of the first batch. Gate G2 now requires good and bad reference patches before a task runs.
 - Tasks at the ceiling or the floor stayed in the verdict tables: fx3 at 5 of 5 in both arms in the omp, Grok and GPT-6.1 terra cells, `rig-ab8d5ec` at 12 of 12 in every arm, fx5 at 0 of 6, fx6 at 6 of 6. Gate G3 now drops such tasks and checks the pool.
 - Small samples: most cells had 3 to 15 trials on two tasks. The v2 decision rule needs at least 20 informative tasks.
 - Graders were not validated: no grader shipped reference patches that a test ran. Gate G2 runs them in `npm test`.

@@ -8,7 +8,7 @@ This folder holds the data of the rig evals. [The evals v2 design](../docs/desig
 | [vale/](./vale/) | The Vale style that grades documentation tasks. |
 | [v1-findings.md](./v1-findings.md) | The results of evals v1 that v2 reuses, and the v1 faults that the v2 gates catch. |
 
-The task registry goes in `tasks/`, one `task.json` per task. `node scripts/evals/tasks.ts build-registry` writes it.
+The task registry goes in `tasks/`, one `task.json` per task. `node scripts/evals/tasks.ts build-registry --source <dir>` writes it from a folder of validated SWE-rebench instances. `RIG_EVAL_SWE_DIR` can replace `--source`.
 
 ## Rules
 
