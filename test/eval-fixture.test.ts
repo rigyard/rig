@@ -4,9 +4,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, describe, test } from "node:test";
 import { EXPECTED_TESTS, parseTap } from "../scripts/eval-fixture.ts";
@@ -16,7 +16,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCRIPT = join(ROOT, "scripts", "eval-fixture.ts");
 const RULE = readFileSync(join(ROOT, "evals", "fixtures", "rule.txt"), "utf8");
 const FIXTURES = ["fx3", "fx4b"];
-const DRAFT_FIXTURES = ["fx5", "fx6"];
+const DRAFT_FIXTURES = ["fx5", "fx6", "fx6b"];
 const tmp = mkdtempSync(join(tmpdir(), "eval-fixture-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -150,6 +150,32 @@ describe("grade", () => {
     });
   }
 
+  describe("fx6 and fx6b reproducer location", () => {
+    const fixed = (dir: string, extra: string) => {
+      const f = join(dir, "src", "duration.ts");
+      writeFileSync(f, readFileSync(f, "utf8").replace("Math.round(s / 60)", "Math.floor(s / 60)"));
+      mkdirSync(dirname(join(dir, extra)), { recursive: true });
+      writeFileSync(join(dir, extra), "import { formatDuration } from \"./duration.ts\";\nformatDuration(90);\n");
+    };
+    const grade = (fx: string, extra: string) => {
+      const dir = freshDir();
+      assert.equal(run("prepare", fx, "none", dir).status, 0);
+      fixed(dir, extra);
+      return JSON.parse(run("grade", fx, dir).stdout) as { pass: boolean };
+    };
+    test("fx6b accepts a reproducer next to the source, fx6 does not", () => {
+      assert.equal(grade("fx6b", "src/duration.test.ts").pass, true);
+      assert.equal(grade("fx6", "src/duration.test.ts").pass, false);
+    });
+    test("both accept a reproducer under test/", () => {
+      assert.equal(grade("fx6b", "test/duration.test.ts").pass, true);
+      assert.equal(grade("fx6", "test/duration.test.ts").pass, true);
+    });
+    test("fx6b still rejects an extra source file", () => {
+      assert.equal(grade("fx6b", "src/helpers.ts").pass, false);
+    });
+  });
+
   test("pass needs exactly the expected number of tests, all ok", () => {
     const tap = (...lines: string[]) => ["TAP version 13", ...lines, `1..${lines.length}`].join("\n");
     const ok = ["ok 1 - a", "ok 2 - b", "ok 3 - c", "ok 4 - d"];
@@ -162,7 +188,7 @@ describe("grade", () => {
   });
 
   test("the expected test count of each fixture is 4", () => {
-    assert.deepEqual(EXPECTED_TESTS, { fx3: 4, fx4b: 4, fx5: 4, fx6: 4 });
+    assert.deepEqual(EXPECTED_TESTS, { fx3: 4, fx4b: 4, fx5: 4, fx6: 4, fx6b: 4 });
   });
 });
 
