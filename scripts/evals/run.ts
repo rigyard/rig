@@ -38,7 +38,7 @@ export const RIG_PREFIX = "/skill:craft ";
  * The omp tools of a trial: local file, shell and subagent tools only. --no-tools drops MCP, extensions, custom tools
  * and memory; web_search, eval (browser), find (judge model), lsp, debug and ask stay off.
  */
-export const OMP_TOOLS = ["read", "edit", "write", "bash", "grep", "glob", "ast_edit", "task", "wait", "todo"] as const;
+export const OMP_TOOLS = ["read", "edit", "write", "bash", "grep", "glob", "ast_edit", "todo"] as const;
 /** The rig frame file of omp, relative to the rig home. */
 export const FRAME_FILE = ".omp/agent/AGENTS.md";
 /** ASCII only, so a cut at any byte keeps it valid. It says nothing about bugs, tests, callers, scope or checking work. */

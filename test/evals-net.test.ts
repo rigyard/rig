@@ -84,7 +84,7 @@ describe("omp command", () => {
     assert.ok(args.includes("--no-tools") && args.includes("--no-lsp") && args.includes("--offline"));
     const tools = args.find((a) => a.startsWith("--tools="))?.slice("--tools=".length).split(",");
     assert.deepEqual(tools, [...OMP_TOOLS]);
-    for (const web of ["web_search", "eval", "find", "github", "lsp", "debug"]) assert.ok(!tools?.includes(web), web);
+    for (const web of ["web_search", "eval", "find", "github", "lsp", "debug", "task", "wait"]) assert.ok(!tools?.includes(web), web);
     assert.equal(args.at(-1), "fix it");
   });
 
