@@ -583,7 +583,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
   const cell = cellName(task.id, arm, spec.trial);
   const root = join(cfg.work, spec.run, cell);
   const box = join(root, "box");
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
   mkdirSync(join(box, "tmp"), { recursive: true });
   cpSync(fixture, join(box, "dir"), { recursive: true, verbatimSymlinks: true });
   const dir = join(box, "dir");
@@ -688,7 +688,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
   mkdirSync(out, { recursive: true });
   for (const f of ["diff.patch", "events.jsonl", "stderr.log", "grade.out", "grade.out.err", "grade.json", "proxy.jsonl"]) if (existsSync(join(root, f))) copyFileSync(join(root, f), join(out, f));
   writeFileSync(join(out, "final.txt"), finalText(ev));
-  if (!cfg.keep) rmSync(root, { recursive: true, force: true });
+  if (!cfg.keep) rmSync(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
   return line;
 }
 
