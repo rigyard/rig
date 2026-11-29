@@ -1,4 +1,4 @@
-// lib/targets/formats.ts — internal to targets. Per-harness file formats, docs section 2.4 closed enums.
+// Internal to targets. Per-harness file formats, the closed enums of rig-architecture.md section 2.4.
 // Pure, text in and text out. Frontmatter edits are line-level: rig never parses or reserializes YAML as a whole.
 
 const FENCE = (line) => line.replace(/\r$/, "") === "---";
@@ -103,7 +103,7 @@ export function alwaysOnRule(text: string): string {
 
 /**
  * units.agent.format "cursor-md" and "antigravity-md": name, description and body. Model keys are cells and belong to the models
- * surfaces (section 8), so they are not copied from the Claude-shaped source. A non-empty `note` opens the body, and the
+ * surfaces (rig-architecture.md section 8), so they are not copied from the Claude-shaped source. A non-empty `note` opens the body, and the
  * source body follows it unchanged.
  */
 export function cursorAgent(text, name, note = "") {
@@ -123,7 +123,7 @@ function tomlMultiline(s) {
 
 /**
  * units.agent.format "codex-toml": name, description and developer_instructions. The model and
- * model_reasoning_effort keys are cells (section 8) and are not rendered here. A non-empty `note` opens developer_instructions,
+ * model_reasoning_effort keys are cells (rig-architecture.md section 8) and are not rendered here. A non-empty `note` opens developer_instructions,
  * and the source body follows it unchanged.
  * JSON.stringify output is a valid TOML basic string: every JSON escape is a TOML escape.
  */

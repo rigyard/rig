@@ -1,4 +1,4 @@
-// lib/state/observe.ts — internal to state. Read-only: hashes, observed files, installed.json, the fs context.
+// Internal to state. Read-only: hashes, observed files, installed.json, the fs context.
 
 import crypto from "node:crypto";
 import { readFileSync, statSync } from "node:fs";

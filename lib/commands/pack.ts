@@ -9,7 +9,7 @@ import type { Deps } from "./shared.ts";
 import type { ParsedArgs } from "../commands.ts";
 
 /**
- * rig pack add. Exit 1 when the gate blocks the new pack; its files stay for review (section 1, case A).
+ * rig pack add. Exit 1 when the gate blocks the new pack; its files stay for review (rig-architecture.md section 1, case A).
  * Network use: git, then one OSV refresh for the pack's lockfiles. `deps.fetchFn` replaces the OSV transport and `deps.out` the stdout stream in tests.
  */
 export async function packAddCmd(a: ParsedArgs, env: NodeJS.ProcessEnv, deps: Deps = {}): Promise<0|1|2> {

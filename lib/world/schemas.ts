@@ -53,7 +53,7 @@ const surface = S.rec(
   ["path", "consumer", "kind"],
 );
 
-/** A model surface plus the rule of section 8: markers only on markdown files that people maintain. */
+/** A model surface plus the rule of rig-architecture.md section 8: markers only on markdown files that people maintain. */
 const modelSurface = S.fn((v, fail, sub) => {
   const out = sub(surface, v);
   if (out.markers === true && !out.path.endsWith(".md")) fail("markers: true needs a path that ends in .md");

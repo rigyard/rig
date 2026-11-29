@@ -1,4 +1,4 @@
-// lib/targets/patch.ts — internal to targets; exported through targets.patch.
+// Internal to targets. Exported through targets.patch.
 //
 // Locates and patches regions in the current bytes of a foreign file. Line level only: no file is ever parsed
 // into a tree and reserialized. Every cell is found by structure, through one closed table of locator kinds:
@@ -48,8 +48,6 @@ export function patch(bytes: Uint8Array | null, entry: object): {current: object
   fail("E_INTERNAL", `patch: unsupported entry kind ${entry.kind}`);
 }
 
-// ---------------------------------------------------------------- text and lines
-
 function decode(bytes, path) {
   let text;
   try {
@@ -83,8 +81,6 @@ function applyEdits(text, edits) {
   }
   return out;
 }
-
-// ---------------------------------------------------------------- cell grammar
 
 const PLACEHOLDERS = new Set(["model", "effort", "display", "model_effort", "rest"]);
 
@@ -175,8 +171,6 @@ function currentOf(g, regionText, desired) {
   if (!parsed || parsed.end !== regionText.length) return [{ ...base, field: "literal", value: regionText }];
   return g.main.filter((t) => "ph" in t).map((t) => ({ ...base, field: t.ph, value: parsed.fields[t.ph] }));
 }
-
-// ---------------------------------------------------------------- cells entry
 
 /** A slot is one contiguous byte region that holds one or more cells. */
 export type Slot = {start: number, end: number, render: string, current: object[]};
@@ -275,8 +269,6 @@ const LOCATORS = {
   keys: locateYamlValue,
 };
 
-// ---------------------------------------------------------------- frontmatter-key, frontmatter-paren-token
-
 function frontmatterRange(lines, where) {
   if (lines[0].t !== "---") fail("E_LOCATOR", `${where}: no leading frontmatter block`, { path: where });
   for (let k = 1; k < lines.length; k++) if (lines[k].t === "---") return [1, k - 1];
@@ -356,8 +348,6 @@ function locateFrontmatter(ctx, surface, values) {
     return { ...span, render: composeRegion(g, [v], ctx.path), current: currentOf(g, regionText, [v]) };
   });
 }
-
-// ---------------------------------------------------------------- md-table-cell
 
 function splitRow(line) {
   const t = line.t;
@@ -472,8 +462,6 @@ function locateTableCell(ctx, surface, values) {
   return [{ start: cell.start, end, render: composeRegion(g, values, ctx.path), current: currentOf(g, regionText, values) }];
 }
 
-// ---------------------------------------------------------------- role-line
-
 /** pstack's "# budget:" line carries the role key "budget". Every other label is the role key itself. */
 function labelOf(key) {
   return key === "budget" ? "# budget" : key;
@@ -520,8 +508,6 @@ function locateRoleLine(ctx, surface, values) {
       : [{ surface: index, key, element: 0, field: "literal", value: ctx.text.slice(start, end) }];
   return [{ start, end, render, current }];
 }
-
-// ---------------------------------------------------------------- yaml-map-value
 
 const yamlCache = new WeakMap();
 
@@ -589,8 +575,6 @@ function locateYamlValue(ctx, surface, values) {
   return [{ start, end: start + raw.length, render, current: currentOf(g, raw, values) }];
 }
 
-// ---------------------------------------------------------------- block (with toml-table detection)
-
 function blockMarker(path, marker) {
   return /\.(toml|ya?ml)$/.test(path) ? hashMarker(marker) : htmlMarker(marker);
 }
@@ -652,8 +636,6 @@ function removeBlock(bytes: Uint8Array | null, entry: any, marker: any) {
   if (!after && before.endsWith("\n\n")) before = before.slice(0, -1);
   return { current: ENCODER.encode(text.slice(lines[a].e + 1, lines[b].s)), next: ENCODER.encode(before + after), markers: "present" };
 }
-
-// ---------------------------------------------------------------- owned with keep_header
 
 /** Leading "---" frontmatter block (if any) plus the leading "#" lines, as line indexes [0, end). */
 function headerEnd(lines) {

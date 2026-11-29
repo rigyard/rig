@@ -1,4 +1,4 @@
-// lib/targets/models-render.ts — internal to targets. The model surfaces of render (section 8).
+// Internal to targets. The model surfaces of render (rig-architecture.md section 8).
 //
 // Pure: the input carries every byte it reads (world.sources holds the text_from files). It returns entries at
 // home-relative paths; lib/targets.ts emits them, so never_write and clash rules apply to them like to any unit.

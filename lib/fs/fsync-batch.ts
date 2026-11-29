@@ -1,4 +1,4 @@
-// lib/fs/fsync-batch.ts — the child process of fsyncAll in lib/fs.ts. Reads {paths} as JSON on stdin, fsyncs the
+// The child process of fsyncAll in lib/fs.ts. Reads {paths} as JSON on stdin, fsyncs the
 // paths concurrently on the libuv thread pool, and writes a JSON array to stdout: per path, null or the error.
 
 import { close, fsync, open, readFileSync } from "node:fs";

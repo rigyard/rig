@@ -1,4 +1,4 @@
-// lib/targets/scope.ts — internal to targets. Project delivery of `project` and `hybrid` packs (doc section 11,
+// Internal to targets. Project delivery of `project` and `hybrid` packs (rig-architecture.md section 11,
 // decision 0017). Pure: paths, plugin layout, manifests and the delivery facts that apply and doctor print.
 //
 // Claude Code: a pack renders as a local-path plugin inside the rig-owned marketplace under the data root

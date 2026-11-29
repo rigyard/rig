@@ -1,5 +1,5 @@
-// lib/commands.ts — one handler per top-level command, and the exit-code policy. bin/rig.ts parses argv and
-// calls dispatch(). Each handler lives in lib/commands/<command>.mjs.
+// One handler per top-level command, and the exit-code policy. bin/rig.ts parses argv and calls dispatch().
+// Each handler lives in lib/commands/<command>.ts.
 
 import { applyCmd } from "./commands/apply.ts";
 import { doctorCmd } from "./commands/doctor.ts";

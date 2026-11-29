@@ -15,7 +15,7 @@ export type Line = {level: "error"|"warn"|"info", topic: string, text: string};
 
 /**
  * Effective duplicates per harness from targets.readSet: a name listed twice or more. An error when any copy is
- * managed (a placement bug), else info (section 7, "doctor duplicates"). A warning when an unmanaged copy that the harness
+ * managed (a placement bug), else info (rig-architecture.md section 7, "doctor duplicates"). A warning when an unmanaged copy that the harness
  * reads first shadows a rig copy: a user skill of the same name, or a harness builtin.
  * @param {object} world @param {Record<string, object>} installed   the plan's installed.json entries @returns {Line[]}
  */

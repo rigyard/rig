@@ -1,4 +1,3 @@
-// lib/targets.ts — public: render, readSet, patch
 // internals: lib/targets/*.ts (unreachable from outside, see boundary test)
 
 import { join, posix } from "node:path";
@@ -40,7 +39,7 @@ export type { Delivery } from "./targets/scope.ts";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const FILE_MODE = 0o644;
-/** The one reserved token of the core alias template `commands/alias.md` (section 2.3): the alias's target. */
+/** The one reserved token of the core alias template `commands/alias.md` (rig-architecture.md section 2.3): the alias's target. */
 const ALIAS_NAME = "target";
 const ALIAS_TARGET = `{{${ALIAS_NAME}}}`;
 const FRAME_MARKER = "rig:frame";
@@ -115,9 +114,7 @@ function renderUnit(ctx, unit) {
   else ctx.errors.push({ code: "E_INTERNAL", message: `unit ${unit.id}: unknown unit type "${unit.type}"` });
 }
 
-// ---- skills
-
-/** Harnesses that read a skill dir. A copy there carries the hide control of each (section 7). */
+/** Harnesses that read a skill dir. A copy there carries the hide control of each (rig-architecture.md section 7). */
 const readersOf = (ctx, dir) => ctx.installed.filter((h) => ctx.targets.get(h).reads.skills.some((e) => e.path === dir));
 
 function vendored(ctx: any, unit: Unit) {
@@ -235,8 +232,6 @@ function sourceHideLines(ctx: any, unit: Unit, dir: string) {
   }
 }
 
-// ---- the mode skill (lib/mode.ts)
-
 /** Runs after every other unit, so `link` reads the leaf paths that the other units rendered and craft sits in every dir that holds an anchored leaf. */
 function renderMode(ctx: any, unit: Unit, mode: Mode) {
   const shell = unit.files.get("SKILL.md");
@@ -259,8 +254,6 @@ function renderMode(ctx: any, unit: Unit, mode: Mode) {
   };
   renderSkill(ctx, unit, hidden, copyOf, ctx.anchored);
 }
-
-// ---- commands, agents, rules
 
 /** The format table: unit kind -> format -> [file under the dir, text transform]. */
 const FORMATS = {
@@ -356,8 +349,6 @@ function hubVar(ctx: any, h: string, unit: Unit): string {
   return `the \`hub.md\` file of the \`${ctx.hubSkill ?? "craft"}\` skill`;
 }
 
-// ---- the frame
-
 /** Runs after the skill units, so the trigger lines read the leaf paths that they rendered. */
 function renderFrame(ctx, unit) {
   const file = unit.files.get(FRAME_FILE);
@@ -387,8 +378,6 @@ function renderFrame(ctx, unit) {
     }
   }
 }
-
-// ---- template variables of core templates
 
 function frameVars(ctx, h) {
   const prefix = ctx.targets.get(h).skill_prefix;
@@ -433,8 +422,6 @@ function coreVars(ctx, unit, rel, text, vars, keep = []) {
   return r.text;
 }
 
-// ---- model surfaces (lib/targets/models-render.ts)
-
 function renderModels(ctx) {
   const r = renderModelSurfaces({ installed: ctx.installed, targets: ctx.targets, packs: [...(ctx.world.packs?.values() ?? [])], tiers: ctx.tiers, world: ctx.world });
   ctx.errors.push(...r.errors);
@@ -468,8 +455,6 @@ function setAgentKeys(ctx: any, a: AgentKeys) {
   ctx.entries.set(path, { ...entry, bytes: encoder.encode(text) });
 }
 
-// ---- plugin manifests
-
 /** A record's plugin_manifest renders once any file lands under its plugin root, the dir above the manifest's dir. */
 function renderPluginManifests(ctx) {
   for (const h of ctx.installed) {
@@ -481,8 +466,6 @@ function renderPluginManifests(ctx) {
     emit(ctx, m.path, { kind: "owned", bytes, mode: FILE_MODE, unit: `core/${h}-plugin` });
   }
 }
-
-// ---- skill registries
 
 /**
  * A record's skill_registry: a skills.json whose entries name its dirs, so the harness reads the shared copies without a
@@ -501,8 +484,6 @@ function renderSkillRegistries(ctx: any) {
     emit(ctx, reg.path, { kind: "owned", bytes, mode: FILE_MODE, unit: `core/${h}-skills` });
   }
 }
-
-// ---- project delivery: the Claude plugin of a project or hybrid pack (decision 0017, lib/targets/scope.ts)
 
 /**
  * The project part of one unit on a harness with a project channel: a copy inside the pack's plugin dir in the
@@ -548,11 +529,9 @@ function renderMarketplaces(ctx: any) {
   for (const m of manifests(ctx.plugins)) emit(ctx, m.path, { kind: "owned", bytes: m.bytes, mode: FILE_MODE, unit: m.unit, harness: m.harness });
 }
 
-// ---- the session-end hook
-
 const RIG_BIN = fileURLToPath(new URL("../bin/rig.ts", import.meta.url));
 const shellWord = (s) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`);
-/** The hook command, and the element's identity in the JSON merge (section 2.10): `<node> <rig-bin> stats --record`.
+/** The hook command, and the element's identity in the JSON merge (rig-architecture.md section 2.10): `<node> <rig-bin> stats --record`.
  * Only the node and rig-bin words are compared loosely (sameCommand in targets/json-element.ts). */
 const SESSION_HOOK_COMMAND = `${shellWord(process.execPath)} ${shellWord(RIG_BIN)} stats --record`;
 
@@ -567,8 +546,6 @@ function renderSessionHooks(ctx) {
     emit(ctx, hook.file, { kind: "json-element", pointer: hook.pointer, id: command, value, unit: "core/session-end" });
   }
 }
-
-// ---- shared
 
 /** Substitute terms for one harness. Null when any placeholder fails; the errors are recorded. */
 function terms(ctx, unit, src, harness) {
