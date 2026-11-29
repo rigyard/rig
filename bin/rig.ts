@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// bin/rig.ts — the command table. Parser, help and dispatch derive from it. No policy here.
+// The command table. Parser, help and dispatch derive from it. No policy here.
 
 import { parseArgs } from "node:util";
 import { applyCmd, dispatch, doctorCmd, modelsCmd, packAddCmd, pinCmd, planCmd, statsCmd } from "../lib/commands.ts";

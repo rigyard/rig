@@ -1,4 +1,4 @@
-// lib/fs.ts — contained primitives. Each export has an import allowlist (boundary test).
+// Contained primitives. Each export has an import allowlist (boundary test).
 // The only module that imports the write functions of node:fs.
 //
 // writeHome, writeState, appendState and log take a context as their last argument, so no logic

@@ -1,4 +1,4 @@
-// lib/targets/place.ts — internal to targets. See docs/design/rig-architecture.md sections 4 and 7.
+// Internal to targets. See docs/design/rig-architecture.md sections 4 and 7.
 // Pure: reads nothing from disk. Every harness fact comes from the target records.
 
 const RANK = { none: 0, "identical-bytes": 1, "by-name": 2 };

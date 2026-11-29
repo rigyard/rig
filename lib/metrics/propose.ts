@@ -1,4 +1,4 @@
-// `rig stats --suggest`: the example rules of the draft's section 14 over the store lines of the window, as one
+// `rig stats --suggest`: the example rules of section 14 of docs/archive/rig-design-draft.md over the store lines of the window, as one
 // unified diff against the repo config root (decision 0021). It reads rig.json and models/roles.json of that root
 // and writes nothing: lib/metrics.ts saves the patch under the state root, and the user applies it with git apply.
 // Every value in the diff comes from config or from a closed set (unit ids, role names, effort rungs); no
@@ -9,7 +9,7 @@ import { encode } from "../world.ts";
 
 const RIG_FILE = "rig.json";
 const ROLES_FILE = "models/roles.json";
-// First values with no measurement behind them (docs/plan/v0-prs.md: the first owner that measures records a median).
+// First values with no measurement behind them (docs/archive/v0-prs.md: the first owner that measures records a median).
 /** Sessions with an escalated repeat dispatch of one role before the role gets one effort rung more. */
 const ESCALATED_SESSIONS = 2;
 /** Mean hook output bytes per session above which the report names the hook. */
@@ -26,8 +26,6 @@ export function propose({ lines, units, world }) {
   hooksOverBudget(lines, notes);
   return { notes, patch: diffs.length ? diffs.join("") : null };
 }
-
-// ---------------------------------------------------------------- rules
 
 /**
  * A pack skill with no use in the window, on a harness that records uses, gets a rig.json `disable` entry. A use is a
@@ -119,8 +117,6 @@ function hooksOverBudget(lines, notes) {
   }
 }
 
-// ---------------------------------------------------------------- config files
-
 function readRepoJson(world, rel) {
   if (!world.roots?.repo) return null;
   let text;
@@ -150,8 +146,6 @@ function editConfig(world, rel, kind, notes, change) {
   }
   return unifiedDiff(rel, cur.text, decoder.decode(encode(kind, change(cur.value))));
 }
-
-// ---------------------------------------------------------------- diff
 
 const CONTEXT = 3;
 

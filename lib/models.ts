@@ -1,5 +1,3 @@
-// lib/models.ts — public: cellValues, setTier, effective
-//
 // Owns roles x tiers: effort ladders and clamping, passthrough efforts, literal values, Claude aliases versus
 // pinned ids with display names, and the effort syntax that fuses a model and an effort into one token.
 

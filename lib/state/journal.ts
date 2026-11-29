@@ -1,4 +1,4 @@
-// lib/state/journal.ts — internal to state. Run ids, journal listing, strict line parsing.
+// Internal to state. Run ids, journal listing, strict line parsing.
 // Journal text is data only: parsed with JSON.parse, validated field by field, never executed or used as a format.
 
 import { readdirSync, readFileSync } from "node:fs";

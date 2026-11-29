@@ -77,7 +77,7 @@ const shellWord = (s: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s
 const snippet = (ids: string[]): string => `{"enabledPlugins": {${ids.map((id) => `${JSON.stringify(id)}: true`).join(", ")}}}`;
 
 /**
- * The lines apply prints for the Claude plugins of project and hybrid packs (decision 0017, doc section 14 row 16):
+ * The lines apply prints for the Claude plugins of project and hybrid packs (decision 0017, rig-architecture.md section 14 row 16):
  * the one-time registration commands per marketplace and pack, then one snippet per listed project. rig runs none of
  * them and writes no enabledPlugins entry. Empty when no pack has a plugin.
  */

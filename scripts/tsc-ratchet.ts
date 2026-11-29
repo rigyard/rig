@@ -1,4 +1,4 @@
-// scripts/tsc-ratchet.ts — the typecheck gate. Runs tsc over tsconfig.json (strict) and compares the error count with
+// The typecheck gate. Runs tsc over tsconfig.json (strict) and compares the error count with
 // tsc-baseline.json. More errors than the baseline fails; equal or fewer passes and prints the delta per code.
 // A tsc that did not run, or an error without a file location (config, no inputs), always fails.
 //

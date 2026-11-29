@@ -1,4 +1,4 @@
-// lib/targets/readset.ts — internal to targets. See docs/design/rig-architecture.md section 7, "doctor duplicates".
+// Internal to targets. See docs/design/rig-architecture.md section 7, "doctor duplicates".
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";

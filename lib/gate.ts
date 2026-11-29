@@ -1,4 +1,3 @@
-// lib/gate.ts — public: gate, refreshOsv (plus the registry, see NEW NAMES in the module report)
 import { isExpired, ackId, parseAcks, stanza } from "./gate/ack.ts";
 import { makeCtx } from "./gate/ctx.ts";
 import { refreshOsv } from "./gate/osv.ts";

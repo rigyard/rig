@@ -1,6 +1,6 @@
 # 0007. Workflow providers per project, step-slots for narrow contracts
 
-- Status: Proposed
+- Status: Proposed. Superseded on 2026-11-05 by the [v1 concept](../design/rig-v1-concept.md).
 - Date: 2026-11-04
 
 ## Context

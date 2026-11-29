@@ -16,5 +16,5 @@ When the user asks to install, set up, update, or use rig, read [.agents/skills/
 
 - Verify with `npm test`. Do not add runtime dependencies.
 - After a change under `packs/core/`, run `rig pin check core` and `rig pin set core`.
-- `evals/history.jsonl` is append-only.
+- `evals/ledger.jsonl` is append-only. Never edit or delete a committed line.
 - Follow [CONTRIBUTING.md](./CONTRIBUTING.md). Reviewers check [REVIEW.md](./REVIEW.md).

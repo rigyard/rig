@@ -1,4 +1,4 @@
-// The one check table. The check list, the docs table (section 10) and the plan output derive from it.
+// The one check table. The check list, the table of rig-architecture.md section 10 and the plan output derive from it.
 import { runBudget } from "./budget.ts";
 import { runCve } from "./cve.ts";
 import { runExec } from "./exec.ts";
@@ -80,7 +80,7 @@ export const REGISTRY = Object.freeze([
   },
 ]);
 
-/** The section 10 table, as Markdown. The boundary test compares it with the doc. */
+/** The check table as Markdown, in the shape of rig-architecture.md section 10. */
 export function checkTable() {
   const rows = REGISTRY.map((r) => `| \`${r.id}\` | ${r.runsOn} | ${r.finds} | ${r.severity} | ${r.ackNote} |`);
   return ["| Check | Runs on | Finds | Severity | Ackable |", "|---|---|---|---|---|", ...rows].join("\n");

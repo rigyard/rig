@@ -1,4 +1,4 @@
-// lib/lock.ts: the lock per config root, vendoring, port records, pin check and pin set. The only module that spawns git.
+// The lock per config root, vendoring, port records, pin check and pin set. The only module that spawns git.
 // Everything fetched is read from git's object store as bytes. Nothing from a fetched tree is run.
 import { basename, join, posix } from "node:path";
 import { writeConfig as fsWriteConfig } from "./fs.ts";

@@ -1,4 +1,4 @@
-// lib/targets/json-element.ts — internal to targets; reached through targets.patch.
+// Internal to targets. Reached through targets.patch.
 //
 // One element inside a JSON array at a JSON pointer (RFC 6901), found by its identity: the command string,
 // up to the node path and the rig checkout path (see sameCommand).
