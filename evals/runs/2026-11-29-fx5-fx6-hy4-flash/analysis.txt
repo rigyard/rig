@@ -1,0 +1,7 @@
+omp 19.2.1, tencent/hy4-flash, effort default, fixtures fx5 and fx6
+usable 12, quarantined 0, infra 0; timed out 0
+  fx5: rule 0/3 | none 0/3
+  fx6: rule 3/3 | none 3/3
+  no preregistration; verdict descriptive, no claim
+  none, pooled over fx5 and fx6: mean cost 0.0014 USD, mean turns 11.3
+  rule, pooled over fx5 and fx6: mean cost 0.0021 USD, mean turns 15.7

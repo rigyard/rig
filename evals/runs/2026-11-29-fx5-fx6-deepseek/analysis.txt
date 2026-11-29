@@ -1,0 +1,7 @@
+omp 19.2.1, deepseek/deepseek-v4.1-flash, effort high, fixtures fx5 and fx6
+usable 12, quarantined 0, infra 0; timed out 0
+  fx5: rule 0/3 | none 0/3
+  fx6: rule 3/3 | none 3/3
+  no preregistration; verdict descriptive, no claim
+  none, pooled over fx5 and fx6: mean cost 0.0024 USD, mean turns 12.8
+  rule, pooled over fx5 and fx6: mean cost 0.0026 USD, mean turns 12.8
