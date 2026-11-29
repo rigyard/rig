@@ -112,7 +112,7 @@ describe("sandbox network", () => {
     const daemon = createServer((s) => s.on("error", () => {}).end("pong"));
     await new Promise<void>((done) => daemon.listen(sock, done));
     const profile = join(w.root, "p.sb");
-    writeFileSync(profile, sandboxProfile({ box, readable: [], denyRead: [], writable: ["/dev"], denyWrite: [], proxyPort: proxy.port }));
+    writeFileSync(profile, sandboxProfile({ box, readable: [], denyRead: [], writable: ["/dev"], proxyPort: proxy.port }));
     // Run sandbox-exec asynchronously: the stub servers live in this process and must answer while it runs.
     const sh = (cmd: string): Promise<number | null> => new Promise((done) => {
       const child = spawn("sandbox-exec", ["-f", profile, "/bin/sh", "-c", cmd]);
@@ -147,6 +147,25 @@ describe("sandbox network", () => {
     const log = join(w.cfg.artifacts, "2026-11-29-net", "fx1-none-1", "proxy.jsonl");
     assert.ok(existsSync(log));
     assert.deepEqual(readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l).target), ["upstream.example.invalid:443"]);
+  });
+
+  test("a sandboxed trial gives omp a TMPDIR in the box and no view of /private/tmp", { skip: NO_SANDBOX || process.platform !== "darwin" }, async () => {
+    const w = world(["acme__app-1"]);
+    buildRegistry(w.source, w.cfg.tasksDir);
+    scenario(w.bin, {
+      shell: [
+        'printf "tmp=%s\\n" "$(echo ok > "$TMPDIR/t" && cat "$TMPDIR/t")" > probe.txt',
+        'case "$TMPDIR" in */fx1-none-1/box/tmp) echo tmpdir=box >> probe.txt ;; esac',
+        "ls /private/tmp >/dev/null 2>&1 && echo tmp=listed >> probe.txt || echo tmp=hidden >> probe.txt",
+      ].join("\n"),
+    });
+    const content = readFileSync(join(w.cfg.tasksDir, "fx1", "task.json"), "utf8");
+    const line = await runTrial({ ...w.cfg, sandbox: true, modelHosts: ["127.0.0.1:1"] }, {
+      run: "2026-11-29-net", unit: "rule:sample", task: JSON.parse(content), taskSha: createHash("sha256").update(content).digest("hex"), arm: "none", trial: 1,
+    });
+    assert.equal(line.outcome, "pass", JSON.stringify(line));
+    const diff = readFileSync(join(w.cfg.artifacts, "2026-11-29-net", "fx1-none-1", "diff.patch"), "utf8");
+    for (const want of ["+tmp=ok", "+tmpdir=box", "+tmp=hidden"]) assert.ok(diff.includes(want), `${want} in ${diff}`);
   });
 
   test("an unsandboxed trial has no proxy and records network_denied as null", async () => {

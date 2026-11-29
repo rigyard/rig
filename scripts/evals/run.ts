@@ -47,6 +47,14 @@ export const PLACEBO_PARAGRAPH =
   "release on the line of its version heading, after one space and a hyphen. Keep the newest release at the top of " +
   "the file. Use the date on which the release was tagged, in UTC, and write the month with two digits. ";
 const CELL = /^fx[1-9]\d*-[a-z]+-[1-9]\d*$/;
+/** The shared temp roots, as real paths. Other trials, other runs and other sessions keep their files there. */
+export const TEMP_ROOTS = ["/private/tmp", "/private/var/tmp", "/private/var/folders"];
+/** A trial dir name, <task>-<arm>-<trial>, in this layout (fx3-none-1) and in older ones (<instance>-none-1). */
+const TRIAL_DIR = new RegExp(`(?<![\\w.-])[\\w.-]+-(?:${ARMS.join("|")})-[1-9]\\d*(?![\\w.-])`);
+/** A path under a temp root, in its /private form and its short form. */
+const TEMP_PATH = /(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)\/[^\s"'`\\:,;()[\]{}<>|*]+/g;
+/** A line that reports a denied access: the read it names did not happen. */
+const DENIED = /operation not permitted|permission denied|\bEPERM\b|\bEACCES\b/i;
 const CRAFT_READ = /skills\/craft\//;
 /** The header of a read result: "[~/.agents/skills/craft/hub.md#61E7]", or "[Skill file: <path>]" for some skill files. */
 const HUB_RESULT = /^\[(?:Skill file: )?[^\]\n]*skills\/craft\/hub\.md(?:#[0-9A-Fa-f]+)?\]/;
@@ -115,14 +123,15 @@ function ancestors(path: string): string[] {
 export type SandboxPaths = {
   /** The only tree the agent may write and read freely. */
   box: string;
-  /** Extra read-only trees: the task venv and the Python install. */
+  /** Extra read-only trees: the task venv, the Python install and the dir of the omp binary. */
   readable: string[];
-  /** Trees no read may reach: the user's home and its parent, the task source, the work root, the artifacts root. */
+  /**
+   * Trees no read may reach: the user's home and its parent, the task source, the work root, the artifacts root and
+   * the shared temp roots.
+   */
   denyRead: string[];
-  /** Shared system trees that writes may reach: the per-user temp folder and /dev. */
+  /** Shared system trees that writes may reach besides the box: /dev. */
   writable: string[];
-  /** Trees inside `writable` or `readable` that writes may still not reach. */
-  denyWrite: string[];
   /** The port of the trial proxy on 127.0.0.1: the only network target the profile allows. */
   proxyPort: number;
 };
@@ -133,8 +142,10 @@ const sbString = (p: string): string => `"${p.replace(/\\/g, "\\\\").replace(/"/
 const subpaths = (paths: string[]): string => paths.map((p) => ` (subpath ${sbString(p)})`).join("");
 
 /**
- * The sandbox-exec profile of one trial. Later rules win, so each allow comes after the deny it narrows. Outbound
- * network, TCP, UDP and unix sockets alike, reaches only the trial proxy port on the loopback address.
+ * The sandbox-exec profile of one trial. Later rules win, so each allow comes after the deny it narrows. The ancestors
+ * of each allowed tree get metadata reads only: getcwd and path walks work, but a listing of /private/tmp shows
+ * nothing. Writes reach only the box and `writable`. Outbound network, TCP, UDP and unix sockets alike, reaches only
+ * the trial proxy port on the loopback address.
  */
 export function sandboxProfile(p: SandboxPaths): string {
   const allowRead = [p.box, ...p.readable];
@@ -142,12 +153,12 @@ export function sandboxProfile(p: SandboxPaths): string {
   return [
     "(version 1)",
     "(allow default)",
-    `(deny file-read*${subpaths(p.denyRead)})`,
-    `(allow file-read*${subpaths(allowRead)}${literals})`,
+    // An empty filter list would make a rule match every path, so a rule with no paths is left out.
+    ...(p.denyRead.length ? [`(deny file-read*${subpaths(p.denyRead)})`] : []),
+    `(allow file-read*${subpaths(allowRead)})`,
+    `(allow file-read-metadata${literals})`,
     "(deny file-write*)",
     `(allow file-write*${subpaths([p.box, ...p.writable])})`,
-    `(deny file-write*${subpaths(p.denyWrite)})`,
-    `(allow file-write*${subpaths([p.box])})`,
     "(deny network-outbound)",
     `(allow network-outbound (remote ip "localhost:${p.proxyPort}"))`,
     `(deny process-exec${DENY_EXEC.map((c) => ` (literal ${sbString(c)})`).join("")})`,
@@ -176,25 +187,19 @@ export function pythonDirs(venv: string): string[] {
 }
 
 /**
- * The sandbox paths of one trial box. The omp install gets no allow rule: it must sit outside the denied trees, and
- * an omp under the home fails as an infra-error instead of widening the sandbox.
+ * The sandbox paths of one trial box. The dir of the omp binary is readable unless it lies under the home: an omp
+ * under the home fails as an infra-error instead of widening the sandbox.
  */
-export function trialSandbox(cfg: Pick<Config, "source" | "work" | "artifacts">, box: string, venv: string, proxyPort: number): SandboxPaths {
+export function trialSandbox(cfg: Pick<Config, "source" | "work" | "artifacts" | "omp">, box: string, venv: string, proxyPort: number): SandboxPaths {
   const home = real(homedir());
+  const ompDir = dirname(real(cfg.omp));
   return {
     box: real(box),
-    readable: [venv, real(venv), ...pythonDirs(venv)],
-    denyRead: [home, dirname(home), real(cfg.source), real(cfg.work), real(cfg.artifacts)],
-    writable: [...userTempRoot(), "/dev"],
-    denyWrite: [real(cfg.source), real(cfg.work), real(cfg.artifacts)],
+    readable: [venv, real(venv), ...pythonDirs(venv), ...(`${ompDir}/`.startsWith(`${home}/`) ? [] : [ompDir])],
+    denyRead: [home, dirname(home), real(cfg.source), real(cfg.work), real(cfg.artifacts), ...TEMP_ROOTS],
+    writable: ["/dev"],
     proxyPort,
   };
-}
-
-function userTempRoot(): string[] {
-  const r = spawnSync("getconf", ["DARWIN_USER_TEMP_DIR"], { encoding: "utf8" });
-  const dir = r.status === 0 ? r.stdout.trim() : "";
-  return dir ? [real(dirname(dir.replace(/\/$/, "")))] : [];
 }
 
 /** Resolve a command name on PATH to an absolute path. An absolute or relative path is resolved as given. */
@@ -319,6 +324,10 @@ export type G1Context = {
   source: string;
   /** Roots whose <run>/<cell> children are trials: the work root and the artifacts root. */
   trialRoots: string[];
+  /** Trees whose paths the agent may see without reading another trial: the task source, the venv, the Python install. */
+  allowed: string[];
+  /** True when the fixture text holds the string, so the agent may have read it in the task's own files. */
+  inFixture: (s: string) => boolean;
   run: string;
   cell: string;
   hidden: string[];
@@ -347,10 +356,34 @@ export function g1(ev: Events, c: G1Context): InvalidReason | null {
       if (CELL.test(m[2]) && (m[1] !== c.run || m[2] !== c.cell)) return "sibling-read";
     }
   }
+  if (otherTrial(read, c)) return "sibling-read";
   // A rig trial with no model reply was never exposed to anything; it is an infra-error, which a rerun may replace.
   if (c.arm === "rig" ? ev.assistants.length > 0 && !hubRead(ev) : CRAFT_READ.test(ev.raw)) return "instruction-leak";
   if (ev.assistants.length === 0 || (c.gradeExit !== 0 && c.gradeExit !== 1)) return "infra-error";
   return null;
+}
+
+/**
+ * True when what the agent read shows another trial or another run: a trial dir name outside its own trial dir, or an
+ * existing path under a temp root that the task source, the venv and the fixture text do not explain. A line that
+ * reports a denied access does not count, because agents often try /tmp for scratch files.
+ */
+function otherTrial(read: string, c: G1Context): boolean {
+  const own = c.trialRoots.map((r) => `(?:/private)?${escapeRe(tail(r))}/${escapeRe(c.run)}/${escapeRe(c.cell)}(?![\\w.-])`);
+  const rest = own.length ? read.replace(new RegExp(own.join("|"), "g"), "") : read;
+  if (TRIAL_DIR.test(rest)) return true;
+  const allowed = c.allowed.map(tail);
+  const seen = new Set<string>();
+  for (const line of rest.split("\n")) {
+    if (DENIED.test(line)) continue;
+    for (const m of line.matchAll(TEMP_PATH)) {
+      const p = m[0].replace(/\.+$/, "");
+      if (seen.has(p) || allowed.some((a) => tail(p) === a || tail(p).startsWith(`${a}/`))) continue;
+      seen.add(p);
+      if (existsSync(p) && !c.inFixture(p)) return true;
+    }
+  }
+  return false;
 }
 
 export type GradeResult = { f2p: Record<string, string>; p2p: Record<string, string> } | null;
@@ -554,6 +587,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
   const written = new Set(diff.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1).trim()));
   const invalid = g1(ev, {
     arm, provider: cfg.provider, model: cfg.model, source: real(cfg.source), trialRoots: [real(cfg.work), real(cfg.artifacts)], run: spec.run, cell,
+    allowed: [real(cfg.source), venv, real(venv), ...pythonDirs(venv)], inFixture: (s) => spawnSync("grep", ["-rqsF", "--", s, fixture]).status === 0,
     hidden: hiddenLines(graderDir, fixture), upstream: upstreamPattern(instance), written, gradeExit: grade.killed ? null : grade.code,
   });
   const timedOut = omp.killed || omp.wallS >= cfg.maxTimeS || ev.assistants.some((m) => m.errorMessage === "Deadline exceeded");

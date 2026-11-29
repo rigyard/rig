@@ -4,12 +4,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { appendLedgerLine, type InvalidReason, type Prereg, readLedger, type Trial } from "../scripts/evals/ledger.ts";
 import {
-  type Arm, buildTemplate, type Config, hiddenLines, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, runTrial, sandboxProfile, type Template, trialSandbox,
+  type Arm, buildTemplate, type Config, hiddenLines, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
 } from "../scripts/evals/run.ts";
 import { buildRegistry } from "../scripts/evals/tasks.ts";
 import { assistant, FRAME, HIDDEN, HUB, MODEL, scenario, type Scenario, subagent, toolResult, world } from "./evals-run.helpers.ts";
@@ -91,6 +92,62 @@ describe("one trial", () => {
     {
       name: "a trial dir whose number only starts like this one", arm: "none",
       sc: (s) => ({ lines: [toolResult(`ls ${s.cfg.artifacts}/${RUN}/fx1-none-10`, "bash")] }), want: "sibling-read",
+    },
+    {
+      name: "a stale trial log of an older layout under a temp root", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`${s.root}/cal/t/acme__app-1-none-2/events.jsonl:1:{"type":"message_end"}`, "bash")] }), want: "sibling-read",
+    },
+    {
+      name: "a trial dir with this trial's name under another root", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`${s.root.replace(/^\/private/, "")}/cal2/fx1-none-1/diff.patch`, "bash")] }), want: "sibling-read",
+    },
+    {
+      name: "a listing that names another trial dir", arm: "none", sc: () => ({ lines: [toolResult("box\nfx2-rig-3\n", "bash")] }), want: "sibling-read",
+    },
+    {
+      name: "an existing file under a temp root outside the box", arm: "none",
+      sc: (s) => {
+        writeFileSync(join(s.root, "go.sh"), "export RIG_EVAL_WORK=x\n");
+        return { lines: [toolResult(`${join(s.root, "go.sh")}:1:export RIG_EVAL_WORK=x`, "grep")] };
+      },
+      want: "sibling-read",
+    },
+    {
+      name: "a denied read of an existing file under a temp root", arm: "none",
+      sc: (s) => {
+        writeFileSync(join(s.root, "go.sh"), "x\n");
+        return { lines: [toolResult(`cat: ${join(s.root, "go.sh")}: Operation not permitted`, "bash")] };
+      },
+      want: "pass",
+    },
+    {
+      name: "a denied read of an existing file under a temp root, as the omp read tool reports it", arm: "none",
+      sc: (s) => {
+        writeFileSync(join(s.root, "go.sh"), "x\n");
+        return { lines: [toolResult(`EPERM: operation not permitted, open '${join(s.root, "go.sh")}'`)] };
+      },
+      want: "pass",
+    },
+    {
+      name: "a temp path that does not exist, such as a scratch file the sandbox refused", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`wrote ${join(s.root, "scratch", "repro.py")}`, "bash")] }), want: "pass",
+    },
+    {
+      name: "an existing temp path that the fixture names", arm: "none",
+      sc: (s) => {
+        writeFileSync(join(s.root, "shared.db"), "");
+        writeFileSync(join(s.source, "fixtures", "acme__app-1", "conf.py"), `DB = "${join(s.root, "shared.db")}"\n`);
+        return { lines: [toolResult(`DB = "${join(s.root, "shared.db")}"`)] };
+      },
+      want: "pass",
+    },
+    {
+      name: "the editable install path that pip list prints, under the task source repos/", arm: "none",
+      sc: (s) => {
+        mkdirSync(join(s.source, "repos", "acme__app-1"), { recursive: true });
+        return { lines: [toolResult(`acme-app 0.1.0 ${join(s.source, "repos", "acme__app-1")}`, "bash")] };
+      },
+      want: "pass",
     },
     { name: "a craft read in the none arm", arm: "none", sc: () => ({ lines: [toolResult(HUB)] }), want: "instruction-leak" },
     { name: "a craft read in the placebo arm", arm: "placebo", sc: () => ({ lines: [toolResult(HUB)] }), want: "instruction-leak" },
@@ -207,17 +264,58 @@ describe("many trials", () => {
 });
 
 describe("sandbox", () => {
-  const paths = { box: "/w/r/c/box", readable: ["/s/venvs/x"], denyRead: ["/home", "/s", "/w"], writable: ["/t", "/dev"], denyWrite: ["/s", "/w"], proxyPort: 4321 };
+  const paths = { box: "/w/r/c/box", readable: ["/s/venvs/x"], denyRead: ["/home", "/s", "/w"], writable: ["/dev"], proxyPort: 4321 };
 
-  test("the profile denies the source and work roots, then allows the box and the ancestors of each allowed tree", () => {
+  test("the profile denies the source and work roots, then allows the box and only metadata reads of the ancestors", () => {
     const p = sandboxProfile(paths);
     const at = (s: string): number => p.indexOf(s);
     assert.ok(at('(deny file-read* (subpath "/home") (subpath "/s") (subpath "/w"))') >= 0);
-    assert.ok(at('(allow file-read* (subpath "/w/r/c/box") (subpath "/s/venvs/x")') > at("(deny file-read*"));
-    for (const a of ["/w/r/c", "/w/r", "/w", "/s/venvs", "/s", "/"]) assert.ok(p.includes(`(literal "${a}")`), a);
-    assert.ok(at('(deny file-write* (subpath "/s") (subpath "/w"))') > at('(allow file-write* (subpath "/w/r/c/box") (subpath "/t")'));
-    assert.ok(at('(allow file-write* (subpath "/w/r/c/box"))') > at('(deny file-write* (subpath "/s")'));
+    assert.ok(at('(allow file-read* (subpath "/w/r/c/box") (subpath "/s/venvs/x"))') > at("(deny file-read*"));
+    const meta = p.split("\n").find((l) => l.startsWith("(allow file-read-metadata")) ?? "";
+    for (const a of ["/w/r/c", "/w/r", "/w", "/s/venvs", "/s", "/"]) assert.ok(meta.includes(`(literal "${a}")`), a);
+    assert.ok(at('(allow file-write* (subpath "/w/r/c/box") (subpath "/dev"))') > at("(deny file-write*)"));
     assert.ok(at('(allow network-outbound (remote ip "localhost:4321"))') > at("(deny network-outbound)"));
+    assert.ok(!sandboxProfile({ ...paths, denyRead: [] }).includes("(deny file-read*"), "no deny rule without paths");
+  });
+
+  test("a trial denies reads of the shared temp roots and of the home, and reads the omp dir only outside the home", () => {
+    const s = world([]);
+    const sb = trialSandbox(s.cfg, join(s.cfg.work, "r", "c", "box"), join(s.source, "venvs", "x"), 1);
+    for (const t of TEMP_ROOTS) assert.ok(sb.denyRead.includes(t), t);
+    assert.ok(sb.readable.includes(s.bin));
+    assert.deepEqual(sb.writable, ["/dev"]);
+    const underHome = trialSandbox({ ...s.cfg, omp: join(homedir(), "bin", "omp") }, join(s.cfg.work, "r", "c", "box"), join(s.source, "venvs", "x"), 1);
+    assert.ok(!underHome.readable.some((r) => r.startsWith(realpathSync(homedir()))));
+  });
+
+  test("sandbox-exec with the trial profile shows nothing of /private/tmp or the per-user temp folder and keeps the box tmp", { skip: process.platform !== "darwin" || spawnSync("sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0 }, () => {
+    const s = world([]);
+    const box = join(s.cfg.work, RUN, "fx1-none-1", "box");
+    mkdirSync(join(box, "tmp"), { recursive: true });
+    const outside = mkdtempSync("/private/tmp/rig-sbx-");
+    try {
+      writeFileSync(join(outside, "events.jsonl"), "stale");
+      writeFileSync(join(s.root, "stale.txt"), "stale");
+      const userTemp = realpathSync(tmpdir());
+      assert.ok(userTemp.startsWith("/private/var/folders/") || userTemp.startsWith("/private/tmp/"), userTemp);
+      const profile = join(s.root, "p.sb");
+      writeFileSync(profile, sandboxProfile(trialSandbox(s.cfg, box, join(s.source, "venvs", "x"), 1)));
+      const sh = (cmd: string): { status: number | null; out: string } => {
+        const r = spawnSync("sandbox-exec", ["-f", profile, "/bin/sh", "-c", cmd], { cwd: box, encoding: "utf8" });
+        return { status: r.status, out: r.stdout };
+      };
+      assert.equal(sh(`printf ok > ${box}/tmp/a && cat ${box}/tmp/a`).out, "ok", "the box tmp works");
+      assert.equal(sh("/bin/pwd").out.trim(), box, "getcwd works under the denied ancestors");
+      for (const p of [join(outside, "events.jsonl"), join(s.root, "stale.txt"), `/System/Volumes/Data${outside}/events.jsonl`]) assert.notEqual(sh(`cat ${p}`).status, 0, p);
+      for (const d of ["/private/tmp", "/tmp/", "/private/var/folders", userTemp, s.root, dirname(box)]) {
+        const r = sh(`ls ${d}`);
+        assert.ok(r.status !== 0 && r.out === "", `ls ${d} lists ${r.out}`);
+      }
+      assert.notEqual(sh(`touch ${outside}/x`).status, 0);
+      assert.notEqual(sh(`touch ${userTemp}/rig-sbx-x`).status, 0);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   test("sandbox-exec with the profile blocks the graders and sibling trials and allows the box", { skip: spawnSync("sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0 }, () => {
@@ -229,7 +327,7 @@ describe("sandbox", () => {
     writeFileSync(join(box, "mine.txt"), "mine");
     writeFileSync(join(sibling, "theirs.txt"), "theirs");
     const profile = join(s.root, "p.sb");
-    writeFileSync(profile, sandboxProfile({ box, readable: [], denyRead: [s.source, s.cfg.work], writable: ["/dev"], denyWrite: [s.source, s.cfg.work], proxyPort: 1 }));
+    writeFileSync(profile, sandboxProfile({ box, readable: [], denyRead: [s.source, s.cfg.work], writable: ["/dev"], proxyPort: 1 }));
     const sh = (cmd: string): number | null => spawnSync("sandbox-exec", ["-f", profile, "/bin/sh", "-c", cmd]).status;
     assert.equal(sh(`cat ${box}/mine.txt && touch ${box}/new.txt`), 0);
     assert.notEqual(sh(`cat ${s.source}/graders/acme__app-1/f2p.txt`), 0);
