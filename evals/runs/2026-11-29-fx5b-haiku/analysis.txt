@@ -1,0 +1,6 @@
+claude-code 2.1.332, claude-haiku-5-5, effort medium (flag passed), fixture fx5b
+usable 6, quarantined 0, infra 0; timed out 0
+  fx5b: rule 0/3 | none 0/3
+  no preregistration; verdict descriptive, no claim
+  none: mean cost 0.0044 USD, median duration 10.8 s, mean turns 7.7 (num_turns)
+  rule: mean cost 0.0058 USD, median duration 17.5 s, mean turns 11.0 (num_turns)

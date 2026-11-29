@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "run": "2026-11-29-fx5b-sonnet",
+  "date": "2026-11-29",
+  "kind": "experiment",
+  "title": "fx5b on Claude Code with claude-sonnet-5-5 at effort low",
+  "question": "Does fx5b, fx5 with a literal check that ignores comments, separate a rule arm from a none arm on Claude Code with claude-sonnet-5-5 at effort low?",
+  "prereg": null,
+  "analysis": {
+    "file": "analysis.txt",
+    "origin": "backfill"
+  },
+  "lines": 2,
+  "usable_trials": 6,
+  "verdict": {
+    "label": "descriptive",
+    "text": "no preregistration, 3 trials per cell, no claim: fx5b 0/3 without the rule and 0/3 with it, each trial failed one test"
+  },
+  "notes": [
+    "Follow-up to the fx5 results of 2026-11-28-draft-fixtures-sonnet. fx5b changes only the grader check for literals: it removes comments from src/price.ts before it looks for 1,234, 1.234, 1234 and 1,234.50, because a comment that names an example failed a correct fix in fx5. The fixture and prompt are byte-identical to fx5.",
+    "The driver is the one of the earlier Claude Code runs, with one change: the allowlist also has Bash(npm test), because the prompt says to run npm test and the earlier runs denied it 2 to 3 times per trial. The driver did not strip ANTHROPIC_* and ORCA_* variables.",
+    "Design: arms none and rule, 3 trials per cell, 6 trials, run one after another with the arm order flipped on even trials, no preregistration. Every trial ended with a success result and echoed the model claude-sonnet-5-5. npm test ran in every trial and was never denied.",
+    "Result: none 0/3, rule 0/3. Every trial failed exactly one grader test.",
+    "Failures: in the none arm 3 of 3 trials kept the visible test, so the root test failed. In the rule arm 2 of 3 followed the README and edited test/price.test.ts, so the byte check failed, and 1 failed the root test.",
+    "The fixture script is node --test test/. On Node 26.3.0 that treats test/ as a module and exits with Cannot find module, so npm test did not run the tests. Every trial edited package.json to make it run. The grader does not check package.json.",
+    "mean_turns is the num_turns of the result event, which is the number of tool calls plus 1. Duration is the duration_ms of the result event. Cost and tokens come from the result event usage. Claude Code does not echo the effort, so effort is the flag passed."
+  ]
+}

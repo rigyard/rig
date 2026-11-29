@@ -4,7 +4,7 @@ Eval and benchmark results of rig, kept in the repo so that you can see over tim
 
 [REPORT.md](./REPORT.md) summarizes the results of every run. [CONTRIBUTING.md](./CONTRIBUTING.md) shows how to run an existing eval on another model and record it.
 
-This directory holds results, plus the fixtures and graders of fx3, fx4b, fx5, fx6 and fx6b under `fixtures/`. It holds no transcripts and no diffs. Every other fixture and grader is named by id and by sha256 only.
+This directory holds results, plus the fixtures and graders of fx3, fx4b, fx5, fx5b, fx6 and fx6b under `fixtures/`. It holds no transcripts and no diffs. Every other fixture and grader is named by id and by sha256 only.
 
 ## Layout
 
@@ -14,7 +14,7 @@ evals/
   REPORT.md                     results of every run, for people
   CONTRIBUTING.md               how to run an existing eval on another model
   history.jsonl                 one line per cell, append-only
-  fixtures/                     fx3, fx4b, fx5, fx6 and fx6b with their graders and prompts, and the rule text, see fixtures/README.md
+  fixtures/                     fx3, fx4b, fx5, fx5b, fx6 and fx6b with their graders and prompts, and the rule text, see fixtures/README.md
   suites/
     <slug>.json                 declarative evaluation suite specification
   runs/<YYYY-MM-DD>-<slug>/
@@ -156,6 +156,7 @@ CLI flags:
 | `fx5` | price parser: the README and a visible test disagree on the number format. The grader checks the README behavior and that the spec and the test are unchanged. Draft | synthetic project that a rig maintainer wrote for these evals. In `fixtures/fx5/` | 4 |
 | `fx6` | ops report: a job time shows 2m 30s instead of 1m 30s, and the code invites a refactor. The grader checks that only the duration code changed, within 6 changed lines. Draft | synthetic project that a rig maintainer wrote for these evals. In `fixtures/fx6/` | 4 |
 | `fx6b` | fx6 with one change in the grader: the scope check also accepts one new file named `*.test.*` or `*.spec.*`, such as `src/duration.test.ts`. Same project and prompt as fx6. Draft | synthetic project that a rig maintainer wrote for these evals. In `fixtures/fx6b/` | 4 |
+| `fx5b` | fx5 with one change in the grader: the check for the literals 1,234, 1.234, 1234 and 1,234.50 ignores comments in `src/price.ts`. Same project and prompt as fx5. Draft | synthetic project that a rig maintainer wrote for these evals. In `fixtures/fx5b/` | 4 |
 | `ord` | order pipeline: three planted bugs in an implicit order state machine | synthetic project that a rig maintainer wrote for these evals. Not in the repo | 4 |
 | `job-hub` | job hub: five planted bugs in implicit state machines, found by audit. The outcome is a score of 0 to 5 | synthetic project that a rig maintainer wrote for these evals. Not in the repo | 5 bugs |
 | `rig-d3dc4ce` | rig at the commit before the fix of PR 45: `rig doctor` counts skills in orphaned plugin cache versions as duplicates | the public rig repository at the parent commit of the fix PR, graded by hidden tests written from that PR. Not in the repo | 51 |
@@ -164,7 +165,7 @@ CLI flags:
 | `swerebench-tox-dev__tox-3683` | SWE-rebench task: a real bug fix in tox, graded by hidden fail-to-pass tests. Prompt plus one line that names `./run-tests` | a task of the public SWE-rebench benchmark, graded by its fail-to-pass tests. Not in the repo | hidden tests |
 | `swerebench-joke2k__django-environ-592` | SWE-rebench task: a real bug fix in django-environ, graded by hidden fail-to-pass tests. Prompt plus one line that names `./run-tests` | same as `swerebench-tox-dev__tox-3683` | hidden tests |
 
-The sha256 values are in `history.jsonl`. fx3, fx4b, fx5, fx6 and fx6b are in `fixtures/` with their primary graders. fx5, fx6 and fx6b are drafts, and each has smoke runs. [fixtures/README.md](./fixtures/README.md) says what each one plants and what its grader checks. The other fixtures and graders are not in the repo. The `rig-<commit>` and `swerebench-<instance>` fixtures are full checkouts of public repositories, and their graders are hidden tests.
+The sha256 values are in `history.jsonl`. fx3, fx4b, fx5, fx5b, fx6 and fx6b are in `fixtures/` with their primary graders. fx5, fx5b, fx6 and fx6b are drafts, and each has smoke runs. [fixtures/README.md](./fixtures/README.md) says what each one plants and what its grader checks. The other fixtures and graders are not in the repo. The `rig-<commit>` and `swerebench-<instance>` fixtures are full checkouts of public repositories, and their graders are hidden tests.
 
 ## Privacy gate and redaction
 
@@ -217,6 +218,8 @@ Runs recorded with the metric fields inline:
 | `2026-11-28-draft-fixtures-sonnet` | draft fixtures fx5 and fx6, Claude Code with claude-sonnet-5-5 at effort low, arms none and rule, 3 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. Same driver and caveats as the Haiku run |
 | `2026-11-29-fx6b-haiku` | fx6b, Claude Code with claude-haiku-5-5 at effort medium, arms none and rule, 3 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. A follow-up to the fx6 runs, with the scope check of fx6b |
 | `2026-11-29-fx6b-sonnet` | fx6b, Claude Code with claude-sonnet-5-5 at effort low, arms none and rule, 3 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. Same driver as the Haiku fx6b run |
+| `2026-11-29-fx5b-haiku` | fx5b, Claude Code with claude-haiku-5-5 at effort medium, arms none and rule, 3 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. The allowlist also has `Bash(npm test)` |
+| `2026-11-29-fx5b-sonnet` | fx5b, Claude Code with claude-sonnet-5-5 at effort low, arms none and rule, 3 trials per cell, run by hand from `evals/CONTRIBUTING.md` | no preregistration, analysis rendered from the trial records, no redaction. The verdict is `descriptive`. Same driver as the Haiku fx5b run |
 
 ## What pins each guarantee
 

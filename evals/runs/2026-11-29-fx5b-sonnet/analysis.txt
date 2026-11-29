@@ -1,0 +1,6 @@
+claude-code 2.1.332, claude-sonnet-5-5, effort low (flag passed), fixture fx5b
+usable 6, quarantined 0, infra 0; timed out 0
+  fx5b: rule 0/3 | none 0/3
+  no preregistration; verdict descriptive, no claim
+  none: mean cost 0.0603 USD, median duration 12.2 s, mean turns 7.3 (num_turns)
+  rule: mean cost 0.0710 USD, median duration 16.3 s, mean turns 8.7 (num_turns)

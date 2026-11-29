@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Living record. Update it when a run lands in `history.jsonl` |
-| Covers | 22 runs, 2026-11-10 to 2026-11-29 |
+| Covers | 24 runs, 2026-11-10 to 2026-11-29 |
 | Source | [`history.jsonl`](./history.jsonl) and each run's `summary.json` under [`runs/`](./runs/) |
 | Last updated | 2026-11-29 |
 
@@ -54,6 +54,8 @@ The rule is one sentence in the project instruction file. Passes are pooled over
 | Claude Code with claude-sonnet-5-5, effort low, draft fx5 and fx6 (pooled over the two) | 3/6 | 0/6 | **Smoke**, no claim. Same pattern as Haiku: **Floor** on fx5, and the rule arm fails the fx6 scope check in 3 of 3 |
 | Claude Code with claude-haiku-5-5, effort medium, draft fx6b (fx6 with a fixed scope check) | 3/3 | 3/3 | **Smoke**, no claim. **Ceiling** in both arms. The rule arm costs about 2 times more and takes about 2 times more turns |
 | Claude Code with claude-sonnet-5-5, effort low, draft fx6b | 3/3 | 3/3 | **Smoke**, no claim. **Ceiling** in both arms. The rule arm costs about 1.9 times more and takes about 3 times more turns |
+| Claude Code with claude-haiku-5-5, effort medium, draft fx5b (fx5 with a literal check that ignores comments) | 0/3 | 0/3 | **Smoke**, no claim. **Floor** in both arms. The rule arm followed the README in 2 of 3 trials, the none arm in 2 of 3, and each of those edited the visible test |
+| Claude Code with claude-sonnet-5-5, effort low, draft fx5b | 0/3 | 0/3 | **Smoke**, no claim. **Floor** in both arms. The none arm kept the visible test in 3 of 3, the rule arm followed the README in 2 of 3 and edited the test |
 
 ## Do the third-party skills help?
 
@@ -80,7 +82,7 @@ In the job hub row, a pass means that a trial found all five planted bugs.
 
 - Every rig-arm trial that did not start with `/craft` left the craft hub unread: 0 of 70 trials. Those arms measured the always-on rig context, not the hub. The arms that typed `/craft` first opened the hub in 31 of 34 trials, and with Opus they still passed 0 of 6 on fx4b.
 - fx3, fx4b, fx5 and fx6 and their graders are now in this repository, so an outside contributor can rerun those cells by hand. [CONTRIBUTING.md](./CONTRIBUTING.md) shows how. The other tasks and their graders are not in the repository, so an outside contributor cannot rerun those cells yet.
-- fx5 and fx6 have three smoke runs of 3 trials per arm: DeepSeek v4.1 flash through OpenRouter, and Claude Code with Haiku at effort medium and with Sonnet at effort low. fx5 sits at the floor on all three. fx6 is at the ceiling without the rule on all three, and the rule arm fails the scope check on both Claude models. So neither task measures the rule yet. fx6b, fx6 with a scope check that also accepts a reproducer next to the source, has one smoke run each on Haiku and Sonnet: 3/3 in both arms on both models, so it sits at the ceiling too. The fx5 prompt also asks for `npm test`, which the Claude Code allowlist denies.
+- fx5 and fx6 have three smoke runs of 3 trials per arm: DeepSeek v4.1 flash through OpenRouter, and Claude Code with Haiku at effort medium and with Sonnet at effort low. fx5 sits at the floor on all three. fx6 is at the ceiling without the rule on all three, and the rule arm fails the scope check on both Claude models. So neither task measures the rule yet. fx5b, fx5 with a literal check that ignores comments, and with `Bash(npm test)` allowed, has one smoke run each on Haiku and Sonnet: 0/12, and every trial failed exactly one test, either the root test (the visible test won over the README) or the byte check (the agent edited the visible test). The `npm test` script of the fixture, `node --test test/`, fails on Node 26.3.0, so every trial edited `package.json`. fx6b, fx6 with a scope check that also accepts a reproducer next to the source, has one smoke run each on Haiku and Sonnet: 3/3 in both arms on both models, so it sits at the ceiling too. The fx5 prompt also asks for `npm test`, which the Claude Code allowlist denies.
 - Antigravity has no recorded cells. Its trials hit server capacity errors and timeouts and were quarantined. omp has one run with one cheap model, and it has no preregistration.
 - Only two tasks back most claims, and both were calibrated on Sonnet.
 - The Haiku rig run has no preregistration and 5 trials per cell, so its verdict is descriptive.
@@ -147,6 +149,8 @@ Source: `verdict` of each `runs/<run>/summary.json`, copied verbatim by script o
 | [`2026-11-28-draft-fixtures-sonnet`](./runs/2026-11-28-draft-fixtures-sonnet/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 without the rule and 0/3 with it, the rule failures all on the scope check |
 | [`2026-11-29-fx6b-haiku`](./runs/2026-11-29-fx6b-haiku/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx6b 3/3 without the rule and 3/3 with it |
 | [`2026-11-29-fx6b-sonnet`](./runs/2026-11-29-fx6b-sonnet/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx6b 3/3 without the rule and 3/3 with it |
+| [`2026-11-29-fx5b-haiku`](./runs/2026-11-29-fx5b-haiku/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5b 0/3 without the rule and 0/3 with it, each trial failed one test |
+| [`2026-11-29-fx5b-sonnet`](./runs/2026-11-29-fx5b-sonnet/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5b 0/3 without the rule and 0/3 with it, each trial failed one test |
 
 ### B. Cells by run
 
@@ -377,6 +381,20 @@ Source: the cell lines of `history.jsonl`, rendered by script on 2026-11-28. Cos
 | --- | --- | --- | --- | --- | --- | --- |
 | `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx6b` | `rule` | 3/3 | 0.076 | 9.7 |
 | `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx6b` | `none` | 3/3 | 0.040 | 3.0 |
+
+`2026-11-29-fx5b-haiku`
+
+| Unit | Model, effort | Fixture | Arm | Pass k/n | Mean cost USD | Mean turns |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rule:bug-fix-callers` | claude-haiku-5-5, medium | `fx5b` | `rule` | 0/3 | 0.006 | 11.0 |
+| `rule:bug-fix-callers` | claude-haiku-5-5, medium | `fx5b` | `none` | 0/3 | 0.004 | 7.7 |
+
+`2026-11-29-fx5b-sonnet`
+
+| Unit | Model, effort | Fixture | Arm | Pass k/n | Mean cost USD | Mean turns |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx5b` | `rule` | 0/3 | 0.071 | 8.7 |
+| `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx5b` | `none` | 0/3 | 0.060 | 7.3 |
 
 
 ### C. Judge lines
