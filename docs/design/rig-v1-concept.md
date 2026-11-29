@@ -1,8 +1,6 @@
 # rig v1 concept
 
-Status: concept, agreed with the user over five review iterations on 2026-11-05, and revised the same day for the `craft` install shape. It replaces the v0 direction "rig links an installed pstack". The ADRs in `docs/decisions/` are history until a decision here or in [rig-v1-first-seed.md](rig-v1-first-seed.md) confirms or replaces them.
-
-Status (2026-11-27): the first seed of phase 3 is merged as #42, and the pins have moved since (`rig.lock.json`). Antigravity became the fifth harness in #76 ([decision 0027](../decisions/0027-antigravity-harness-and-eval-framework.md)).
+Status: concept, agreed on 2026-11-05. The first seed of phase 3 is merged as #42 (2026-11-27), and the pins have moved since (`rig.lock.json`). Antigravity became the fifth harness in #76 ([decision 0027](../decisions/0027-antigravity-harness-and-eval-framework.md)). The concept replaces the v0 direction "rig links an installed pstack". The ADRs in `docs/decisions/` are history until a decision here or in [rig-v1-first-seed.md](rig-v1-first-seed.md) confirms or replaces them.
 
 ## What rig is
 
