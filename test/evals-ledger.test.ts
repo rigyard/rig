@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
-import { appendLedgerLine, LEDGER_FILE, ledgerGitProblem, parseLedger, parseTask, type Prereg } from "../scripts/evals/ledger.ts";
-import { audit, calibration, GRADER_SHA, graderCheck, jsonl, prereg, trial } from "./evals-ledger.helpers.ts";
+import { appendLedgerLine, LEDGER_FILE, ledgerGitProblem, parseLedger, parseTask, type Prereg, type Trial } from "../scripts/evals/ledger.ts";
+import { audit, calibration, GRADER_SHA, graderCheck, jsonl, metrics, prereg, trial } from "./evals-ledger.helpers.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -133,6 +133,40 @@ describe("task.json parser", () => {
   for (const [name, value, pattern] of bad) test(`rejects ${name}`, () => assert.throws(() => parseTask(JSON.stringify(value)), pattern));
   test("rejects an id that differs from its folder", () => assert.throws(() => parseTask(JSON.stringify(task), "fx2"), /differs from its folder/));
   test("rejects invalid JSON", () => assert.throws(() => parseTask("{"), /not valid JSON/));
+
+  const doc = { ...task, type: "documentation", doc: { facts: [{ id: "off-by-one", pattern: "page \\(?- ?1", wrong: ["0-based"], claim: "the fix subtracts one" }], max_words: 200 } };
+  test("accepts a documentation task with a doc block", () => assert.deepEqual(parseTask(JSON.stringify(doc)), doc));
+  const badDoc: [string, unknown, RegExp][] = [
+    ["a documentation task without a doc block", { ...task, type: "documentation" }, /doc comes only, and always, with type documentation/],
+    ["a doc block on a bug-fix task", { ...doc, type: "bug-fix" }, /doc comes only, and always, with type documentation/],
+    ["a fact pattern that does not compile", { ...doc, doc: { facts: [{ id: "a", pattern: "(" }] } }, /bad value for doc/],
+    ["a wrong pattern that does not compile", { ...doc, doc: { facts: [{ id: "a", pattern: "x", wrong: ["["] }] } }, /bad value for doc/],
+    ["two facts with one id", { ...doc, doc: { facts: [{ id: "a", pattern: "x" }, { id: "a", pattern: "y" }] } }, /bad value for doc/],
+    ["no facts", { ...doc, doc: { facts: [] } }, /bad value for doc/],
+    ["a max_words of 0", { ...doc, doc: { ...doc.doc, max_words: 0 } }, /bad value for doc/],
+    ["an unknown fact field", { ...doc, doc: { facts: [{ id: "a", pattern: "x", url: "y" }] } }, /bad value for doc/],
+  ];
+  for (const [name, value, pattern] of badDoc) test(`rejects ${name}`, () => assert.throws(() => parseTask(JSON.stringify(value)), pattern));
+});
+
+describe("documentation trials", () => {
+  const docMetrics = { facts_found: 2, facts_total: 3, wrong_facts: 0, words: 120, words_per_fact: 60, mean_sentence_words: 12, long_sentences: 0, slop_hits: null };
+  const scores = { model: "typesafe/jev-1.14-20261014", rules: { filler: 0.2, hype: null }, facts: { a: 0.9 }, pairwise: 0.6 };
+  const lines = (over: Record<string, unknown>) => jsonl([prereg(), { ...trial("rig", "fx1", 1, "pass"), ...over }]);
+
+  test("accept doc metrics and judges", () => {
+    const parsed = parseLedger(lines({ metrics: metrics(docMetrics), judges: { jev: scores, basal: { ...scores, model: null } } }));
+    assert.deepEqual((parsed[1] as Trial).judges?.jev, scores);
+  });
+  const bad: [string, Record<string, unknown>, RegExp][] = [
+    ["some but not all doc metrics", { metrics: metrics({ words: 10 }) }, /bad value for metrics/],
+    ["more facts found than facts", { metrics: metrics({ ...docMetrics, facts_found: 4 }) }, /bad value for metrics/],
+    ["a probability above 1", { judges: { jev: { ...scores, pairwise: 1.5 } } }, /bad value for judges/],
+    ["an unknown backend", { judges: { other: scores } }, /bad value for judges/],
+    ["a judge model name that is not a model id", { judges: { basal: { ...scores, model: "a model" } } }, /bad value for judges/],
+    ["a judge without facts", { judges: { basal: { model: null, rules: {}, pairwise: null } } }, /bad value for judges/],
+  ];
+  for (const [name, over, pattern] of bad) test(`reject ${name}`, () => assert.throws(() => parseLedger(lines(over)), pattern));
 });
 
 describe("committed ledger", () => {

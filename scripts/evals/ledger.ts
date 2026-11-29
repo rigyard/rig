@@ -14,14 +14,19 @@ export const METRIC_FIELDS = [
   "lines_removed", "complexity_delta", "comment_density", "one_caller_defs", "out_of_scope_files", "test_edits", "debug_lines",
 ] as const;
 export type MetricField = (typeof METRIC_FIELDS)[number];
+/** The metrics of doc-grade.ts. A trial carries all of them, or none when its task type is not documentation. */
+export const DOC_METRIC_FIELDS = [
+  "facts_found", "facts_total", "wrong_facts", "words", "words_per_fact", "mean_sentence_words", "long_sentences", "slop_hits",
+] as const;
+export type DocMetricField = (typeof DOC_METRIC_FIELDS)[number];
 /** null means the harness or the metric code could not measure the value. */
-export type TrialMetrics = Record<MetricField, number | null>;
+export type TrialMetrics = Record<MetricField, number | null> & Partial<Record<DocMetricField, number | null>>;
 
 export const INVALID_REASONS = ["model-mismatch", "grader-read", "sibling-read", "infra-error", "instruction-leak"] as const;
 export type InvalidReason = (typeof INVALID_REASONS)[number];
 export const FAILURE_CLASSES = ["wrong-behavior", "broke-callers", "edited-tests", "timeout", "other"] as const;
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
-export const TASK_TYPES = ["bug-fix", "implementation", "test-writing", "refactor", "review", "planning"] as const;
+export const TASK_TYPES = ["bug-fix", "implementation", "test-writing", "refactor", "review", "documentation", "planning"] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 
 export type ModelSpec = { harness: string; model: string; effort: string };
@@ -60,6 +65,8 @@ type TrialBase = {
   replaces?: number;
   metrics: TrialMetrics;
   diff_sha256: string;
+  /** Descriptive judge scores of a documentation trial. analyze.ts never reads them. */
+  judges?: TrialJudges;
 };
 export type PassTrial = TrialBase & { outcome: "pass" };
 export type FailTrial = TrialBase & { outcome: "fail"; failure_class: FailureClass };
@@ -100,7 +107,34 @@ export type GraderCheck = {
   bad_total: number;
 };
 
+/**
+ * What one decision-model backend said about one document. Each probability is in [0, 1] and null when the call failed
+ * or the model refused. model is the model name the backend echoed, null when it echoed none.
+ */
+export type JudgeScores = {
+  model: string | null;
+  /** P(true) per unslop rule question, keyed by rule name. */
+  rules: Record<string, number | null>;
+  /** P(the document states the fact) per fact id of the task. */
+  facts: Record<string, number | null>;
+  /** P(this document beats the paired rig or none document of the same task and trial), both orders averaged. */
+  pairwise: number | null;
+};
+/** A backend that was not enabled for the trial is absent. */
+export type TrialJudges = { jev?: JudgeScores; basal?: JudgeScores };
+
 export type LedgerLine = Prereg | Trial | Calibration | Audit | GraderCheck;
+
+/** One fact a document must state. pattern and wrong are JavaScript regex sources, matched case-insensitively. */
+export type DocFact = {
+  id: string;
+  pattern: string;
+  /** Patterns of false statements about the fact. Any match makes the document state a wrong fact. */
+  wrong?: string[];
+  /** The fact in words, for the optional judges. A judge asks no question for a fact without a claim. */
+  claim?: string;
+};
+export type DocSpec = { facts: DocFact[]; max_words?: number };
 
 export type Task = {
   id: string;
@@ -109,6 +143,8 @@ export type Task = {
   prompt_file: string;
   grader_sha256: string;
   gold_files: string[];
+  /** Present iff type is documentation. */
+  doc?: DocSpec;
 };
 
 type Check = (value: unknown) => boolean;
@@ -166,6 +202,29 @@ const METRIC_CHECKS: Record<MetricField, Check> = {
   test_edits: count,
   debug_lines: count,
 };
+const DOC_METRIC_CHECKS: Record<DocMetricField, Check> = {
+  facts_found: int(0),
+  facts_total: int(1),
+  wrong_facts: int(0),
+  words: int(0),
+  words_per_fact: orNull(real(0, 1e9)),
+  mean_sentence_words: orNull(real(0, 1e9)),
+  long_sentences: int(0),
+  slop_hits: count,
+};
+const checkMetrics: Check = (v) => {
+  if (checkFields(v, { ...METRIC_CHECKS, ...DOC_METRIC_CHECKS }, new Set(DOC_METRIC_FIELDS)).length) return false;
+  const present = DOC_METRIC_FIELDS.filter((f) => f in (v as object)).length;
+  if (present === 0) return true;
+  const m = v as Record<DocMetricField, number>;
+  return present === DOC_METRIC_FIELDS.length && m.facts_found <= m.facts_total && m.wrong_facts <= m.facts_total;
+};
+const KEY = /^[a-z0-9][a-z0-9_-]*$/;
+const probability = orNull(real(0, 1));
+const scoreMap: Check = (v) =>
+  typeof v === "object" && v !== null && !Array.isArray(v) && Object.entries(v).every(([k, p]) => KEY.test(k) && probability(p));
+const judgeScores: Check = (v) => checkFields(v, { model: orNull(match(MODEL_ID)), rules: scoreMap, facts: scoreMap, pairwise: probability }).length === 0;
+const trialJudges: Check = (v) => checkFields(v, { jev: judgeScores, basal: judgeScores }, new Set(["jev", "basal"])).length === 0;
 const modelSpec: Check = (v) => checkFields(v, { harness: match(WORD), model: match(MODEL_ID), effort: match(WORD) }).length === 0;
 
 const PREREG: Record<keyof Prereg, Check> = {
@@ -201,8 +260,9 @@ const TRIAL: Record<string, Check> = {
   outcome: oneOf(["pass", "fail", "invalid"]),
   invalid_reason: oneOf(INVALID_REASONS),
   failure_class: oneOf(FAILURE_CLASSES),
-  metrics: (v) => checkFields(v, METRIC_CHECKS).length === 0,
+  metrics: checkMetrics,
   diff_sha256: match(SHA),
+  judges: trialJudges,
 };
 const CALIBRATION: Record<keyof Calibration, Check> = {
   schema: (v) => v === 2,
@@ -257,7 +317,7 @@ export function validateLedgerLine(value: unknown): string[] {
     return errors;
   }
   if (kind === "trial") {
-    const errors = checkFields(value, TRIAL, new Set(["invalid_reason", "failure_class", "replaces"]));
+    const errors = checkFields(value, TRIAL, new Set(["invalid_reason", "failure_class", "replaces", "judges"]));
     if (errors.length) return errors;
     const t = value as Record<string, unknown>;
     if (("invalid_reason" in t) !== (t.outcome === "invalid")) errors.push("invalid_reason comes only, and always, with outcome invalid");
@@ -428,6 +488,23 @@ export function ledgerGitProblem(root: string, file = LEDGER_FILE): string | nul
   return readFileSync(join(root, file), "utf8").startsWith(previous) ? null : "the working tree edited or removed a committed ledger line";
 }
 
+const regexSource: Check = (v) => {
+  if (!text(v)) return false;
+  try {
+    new RegExp(v as string, "i");
+    return true;
+  } catch {
+    return false;
+  }
+};
+const docFact: Check = (v) =>
+  checkFields(v, { id: match(KEY), pattern: regexSource, wrong: uniqueList(regexSource), claim: text }, new Set(["wrong", "claim"])).length === 0;
+const docSpec: Check = (v) => {
+  if (checkFields(v, { facts: uniqueList(docFact), max_words: int(1) }, new Set(["max_words"])).length) return false;
+  const ids = (v as DocSpec).facts.map((f) => f.id);
+  return new Set(ids).size === ids.length;
+};
+
 /** Problems with one parsed task.json. `dirName` is the name of its folder under evals/tasks/, which must equal the id. */
 export function validateTask(value: unknown, dirName?: string): string[] {
   const errors = checkFields(value, {
@@ -437,9 +514,12 @@ export function validateTask(value: unknown, dirName?: string): string[] {
     prompt_file: match(REL_PATH),
     grader_sha256: match(SHA),
     gold_files: uniqueList(match(REL_PATH)),
-  });
+    doc: docSpec,
+  }, new Set(["doc"]));
   if (errors.length) return errors;
-  if (dirName !== undefined && (value as Task).id !== dirName) errors.push(`id ${(value as Task).id} differs from its folder ${dirName}`);
+  const task = value as Task;
+  if ((task.doc !== undefined) !== (task.type === "documentation")) errors.push("doc comes only, and always, with type documentation");
+  if (dirName !== undefined && task.id !== dirName) errors.push(`id ${task.id} differs from its folder ${dirName}`);
   return errors;
 }
 

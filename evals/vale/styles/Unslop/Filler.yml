@@ -1,0 +1,20 @@
+extends: existence
+message: "Filler: '%s'."
+level: warning
+ignorecase: true
+tokens:
+  - in order to
+  - it is worth noting that
+  - it's worth noting that
+  - it is important to note that
+  - it's important to note that
+  - needless to say
+  - at the end of the day
+  - due to the fact that
+  - a number of
+  - basically
+  - essentially
+  - actually
+  - really
+  - very
+  - utilize

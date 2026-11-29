@@ -40,14 +40,14 @@ A verdict is computed only when all four gates pass. Each gate is code that runs
 
 | Gate | Checks | On failure |
 | --- | --- | --- |
-| G1 run | The echoed model is the requested one. No read of a grader or a sibling trial. Every infra error is rerun. The instruction text reached only the arms that have it | Invalid: run |
+| G1 run | The echoed model is the requested one. No read of a grader or a sibling trial. Every infra error is rerun, and the rerun names the trial it replaces in its `replaces` field. The instruction text reached only the arms that have it | Invalid: run |
 | G2 grader | Each task ships good reference patches that must pass and bad reference patches that must fail. Runs in `npm test` | Invalid: grader. The task cannot run |
 | G3 task | The `none` arm passes 20 to 80 % of calibration trials | Uninformative: ceiling or floor |
-| G4 failure audit | Each failed trial gets a failure class from code. A blind reviewer reads 10 failures of each run, or all of them when there are fewer, and asks "is this a correct fix?" One yes blocks the verdict | Invalid: grader |
+| G4 failure audit | Each failed trial gets a failure class from code. A blind reviewer reads 10 failures of each run, or all of them when there are fewer, and asks "is this a correct fix?" One yes blocks the verdict. Fewer audits than this quota also block it | Invalid: grader |
 
 ## Decision rule
 
-The unit of analysis is the task, not the trial. Each task contributes its pass rate per arm. The primary number is the mean paired difference, `rig` minus `none`, with a 95 % interval from a bootstrap over tasks. The same rule compares `rig` with `placebo`.
+The unit of analysis is the task, not the trial. Each task contributes its pass rate per arm. A verdict needs at least 15 informative tasks, which are tasks that passed G3. With fewer tasks the label is "Inconclusive: too few informative tasks", because the interval then gives too many false Helps and Hurts verdicts. Appendix C gives the rate. The primary number is the mean paired difference, `rig` minus `none`, with a 95 % interval from a bootstrap over tasks. The same rule compares `rig` with `placebo`.
 
 | Verdict | Condition |
 | --- | --- |
@@ -84,7 +84,7 @@ Tasks come from real repositories with hidden tests. Small synthetic tasks stay 
 | Test writing | built from the bug-fix instances | the new tests fail on the base and pass with the gold patch | 2 |
 | Refactor | built from the same repositories | the existing tests still pass, plus a structural check | later |
 | Code review | a planted fault in a diff | the review names the faulty file and line | later |
-| Documentation | a README, PR description or ADR for a gold patch of the bug-fix pool | three layers, see Appendix F | 3 |
+| Documentation | a README, PR description or ADR for a gold patch of the bug-fix pool | fact patterns and a word limit, see Appendix F | 3 |
 | Planning | no hidden-test benchmark exists | a plan is graded by the pass rate of an implementer that follows it | later |
 
 Task ids are `fx1`, `fx2` and so on. An id is given only to a task that passed G2 and G3, in the order in which it passed. Appendix B lists the candidates.
@@ -102,7 +102,7 @@ Task ids are `fx1`, `fx2` and so on. An id is given only to a task that passed G
 
 1. Should the old history stay readable in the report, or only in the archive?
 2. Is a 20 to 80 % calibration band right for hy4-flash, or should the band be wider for a weak model?
-3. Who reviews the G4 failure sample: a person, or a second model checked against the reference patches first?
+3. Who reviews the G4 failure sample: a person, or a second model checked against the reference patches first? The documentation judges of Appendix F never fill this role.
 
 ## Uncertainties
 
@@ -112,6 +112,7 @@ Task ids are `fx1`, `fx2` and so on. An id is given only to a task that passed G
 | A blind model reviewer judges "correct fix" as well as a person | 6/10 | It must agree with every reference patch of G2 first |
 | `/craft` loads in omp print mode | 6/10 | A canary trial before phase 3 |
 | Three trials per task are enough when the pool has 20 tasks | 6/10 | The bootstrap interval of phase 3 |
+| Jev and basal answer in the shape that the judge client reads (Appendix F) | 6/10 | One canary call per judge before phase 3. A wrong shape gives empty judge columns, not a wrong verdict |
 
 Overall confidence that the design gives an unambiguous verdict where the data allows one: 7/10.
 
@@ -126,7 +127,7 @@ Overall confidence that the design gives an unambiguous verdict where the data a
 
 ### A. Sources
 
-Research of 2026-11-29. Read in full: Anthropic, "A statistical approach to model evaluations" (https://www.anthropic.com/engineering/statistical-approach-to-model-evals) and "Demystifying evals for AI agents" (https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents). From search summaries: Miller 2024, "Adding error bars to evals" (https://arxiv.org/abs/2411.00640), on clustered standard errors. The AGENTS.md study (https://arxiv.org/abs/2602.11988), on context files that raise cost. OpenAI, SWE-bench Verified (https://openai.com/index/introducing-swe-bench-verified/). HAL (https://arxiv.org/abs/2510.11977). SWE-rebench (https://github.com/SWE-rebench/SWE-bench-fork). Aider Polyglot (https://github.com/Aider-AI/polyglot-benchmark). OmniCode (https://arxiv.org/html/2602.02262). SWE-Atlas (https://arxiv.org/abs/2605.08366). Terminal-Bench 2.0 (https://arxiv.org/html/2601.11868v1).
+Research of 2026-11-29. This file names sources by title and identifier only, because a test rejects an http or https URL in the evals files. Read in full: Anthropic engineering blog, "A statistical approach to model evaluations" and "Demystifying evals for AI agents". From search summaries: Miller 2024, "Adding error bars to evals" (arXiv 2411.00640), on clustered standard errors. The AGENTS.md study (arXiv 2602.11988), on context files that raise cost. OpenAI, "Introducing SWE-bench Verified". HAL (arXiv 2510.11977). SWE-rebench (GitHub repository `SWE-rebench/SWE-bench-fork`). Aider Polyglot (GitHub repository `Aider-AI/polyglot-benchmark`). OmniCode (arXiv 2602.02262). SWE-Atlas (arXiv 2605.08366). Terminal-Bench 2.0 (arXiv 2601.11868).
 
 Practices taken from these sources:
 
@@ -146,6 +147,8 @@ Not sourced: a standard margin for coding agents, a standard for preregistration
 The 2026-11-11 import validated 16 SWE-rebench instances from the 2026-01 to 2026-03 splits. Each fails at its base and passes with the gold patch, offline, in a local venv. Three of them are interface tasks, which count as implementation. Calibration has not run. The list, licenses and validation table are in the import README of that date. Aider Polyglot Python exercises run natively and are the second implementation source, with a known contamination risk.
 
 ### C. Statistics
+
+Null simulation: when rig and none share a base rate per task, the decision rule gives a false Helps or Hurts verdict in at most 8 % of 400 simulated runs at 15 and at 20 tasks. A test in `npm test` pins this rate.
 
 To detect a difference of 20 points from a base of 50 % with 80 % power at a two-sided 5 % level, two independent samples need about 93 trials per arm. An equivalence test with a 15 point margin and a true difference of 0 needs about 190 per arm. With clustering by task, the effective sample is close to the number of tasks when trials of one task agree. So 20 tasks with 3 trials each can show a large effect, and rarely show "no effect". A margin of 10 points would need about 430 per arm.
 
@@ -168,10 +171,21 @@ One file, `evals/v1-findings.md`, keeps what v2 reuses: the judge results of bas
 
 ### F. Documentation grading
 
-Research of 2026-11-29. A documentation task asks the agent to write one document for a gold patch. Three layers grade it, and each layer is validated before use:
+Research of 2026-11-29. A documentation task asks the agent to write one document for a gold patch. The pass verdict is deterministic code. Decision-model judges are optional and add descriptive columns only.
 
-1. Deterministic slop metrics: `vale` with a custom style built from the unslop rules (hype words, hedges, em dashes, filler, "not X but Y"), plus sentence length. Word lists from slop-score (https://github.com/sam-paech/slop-score) seed the style.
-2. Fact checklist: each task lists the facts that the document must state, derived from the patch. A decision model answers one yes or no question per fact. A false fact is a failure. Words per fact measure concision.
-3. Blind pairwise preference: a decision model picks the better of two documents from two arms, in both orders, averaged. A length-matched comparison runs beside it, because a shorter text won 20 of 24 pairs in the v1 judge run.
+Pass verdict. The `doc` block of the task lists the facts that the document must state, derived from the patch. Each fact has a regular expression that finds it and optional regular expressions that find a false statement about it. Matching ignores case. A document passes when every fact pattern matches, no false-statement pattern matches, and the document has no more words than `max_words`, when the task sets it. A documentation trial records facts found, facts in total, false facts, words, words per fact, mean sentence length, and the number of sentences over 25 words.
 
-Judges: Jev (`typesafe/jev-1.14` on the OpenRouter decisions API, https://openrouter.ai/docs/guides/features/decisions) and basal, which speaks the same contract on a self-hosted endpoint. Their errors correlate with each other and with LLM judges, so their agreement is not an independent check. Each yes or no rule and the pairwise question must first agree with 30 to 50 pairs that the maintainer labels. A rule that fails is left out of the verdict.
+Slop count. `vale` runs with the Unslop style in `evals/vale/`. The style flags hype words, hedges, filler phrases, em dashes, "not X but Y" framing, and lists of three adjectives. The word lists come from the unslop rules. The slop count is descriptive and never changes the pass verdict. When `vale` is not installed or fails, the count is empty and the report says that vale did not run.
+
+Judges. Two decision models answer questions about each document. Both use the decisions contract: a JSON request with an optional model, the document as state, and named questions. A yes or no question has type `noul` and returns the probability of yes. The pairwise question has type `choice` with options A and B.
+
+| Judge | Runs when these environment variables are set | Request |
+| --- | --- | --- |
+| Jev | `RIG_EVAL_JEV_MODEL`, `RIG_EVAL_JEV_BASE_URL` and `OPENROUTER_API_KEY` | the decisions path under the base, with bearer auth and the model |
+| basal | `RIG_EVAL_BASAL_URL` | the System One path under the base, with no auth and no model |
+
+`RIG_EVAL_JEV_BASE_URL` holds the host and the version prefix of the decisions API. The host of each judge and the key come only from these variables. An `npm test` check fails when a file under `scripts/evals`, under `evals/` or this design doc holds an http or https URL.
+
+Each judge asks one yes or no question per unslop rule, one per fact that has a `claim` in words, and the pairwise question. The pairwise question compares the rig and none documents of the same task and trial number. It runs in both orders, and the two probabilities are averaged to remove position bias. When one order fails, the pairwise score is empty. A failed call, a timeout or a refusal empties its cells and never stops the run. The ledger keeps the model name that the judge echoed, never the endpoint.
+
+The analysis never reads judge scores, and a test checks that changing them never changes a verdict. The report prints Jev and basal in separate columns and "-" where a judge left no score. Jev and basal errors correlate with each other and with LLM judges, so their agreement is not an independent check. Before a judge column informs a decision, each yes or no rule and the pairwise question must agree with 30 to 50 pairs that the maintainer labels. A shorter text won 20 of 24 pairs in the v1 judge run, so a pairwise preference is read next to the word counts.

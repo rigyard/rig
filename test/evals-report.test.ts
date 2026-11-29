@@ -42,6 +42,25 @@ describe("report", () => {
     assert.match(row, new RegExp(`\\| n/a \\[n/a, n/a\\], ${N} tasks dropped \\(zero cost\\) \\|$`));
   });
 
+  test("prints no documentation table for a run without doc metrics or judges", () => assert.doesNotMatch(report, /Jev/));
+
+  test("prints Jev and basal in separate columns, - when absent, and says when vale did not run", () => {
+    const doc = { facts_found: 1, facts_total: 1, wrong_facts: 0, words: 50, words_per_fact: 50, mean_sentence_words: 10, long_sentences: 0, slop_hits: 2 };
+    const scores = (p: number | null) => ({ model: "typesafe/jev-1.14", rules: {}, facts: {}, pairwise: p });
+    const lines = world(helps).map((l) => {
+      if (l.kind !== "trial") return l;
+      const judges = l.task === "fx1" && l.arm === "rig" ? { jev: scores(l.trial === 1 ? 0.9 : 0.6), basal: scores(null) } : l.task === "fx2" && l.arm === "rig" ? { basal: scores(0.25) } : undefined;
+      return { ...l, metrics: metrics({ ...doc, slop_hits: l.task === "fx3" ? null : 2 }), ...(judges ? { judges } : {}) } as Trial;
+    });
+    const text = renderReport(parseLedger(jsonl(lines)));
+    assert.match(text, /^\| Task \| Jev: P\(rig doc better\) \| basal: P\(rig doc better\) \|$/m);
+    assert.match(text, /^\| fx1 \| 0\.70 \| - \|$/m);
+    assert.match(text, /^\| fx2 \| - \| 0\.25 \|$/m);
+    assert.match(text, /^\| fx3 \| - \| - \|$/m);
+    assert.match(text, /^slop_hits is not measured on 6 of \d+ documentation trials: vale did not run\.$/m);
+    assert.match(text, /^\| words \| \d+ \| /m);
+  });
+
   test("renders the same text twice", () => assert.equal(renderReport(parseLedger(ledger())), report));
 
   test("an empty ledger renders a stub", () => assert.match(renderReport([]), /holds no preregistered run\.\n$/));

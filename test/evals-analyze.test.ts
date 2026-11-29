@@ -274,3 +274,30 @@ describe("secondary metrics", () => {
     assert.deepEqual(run(world(noisy)).primary, run(withMetrics(world(noisy))).primary);
   });
 });
+
+describe("judges", () => {
+  const scores = (p: number) => ({ model: "typesafe/jev-1.14", rules: { hype: p }, facts: { offset: p }, pairwise: p });
+  const docMetrics = { facts_found: 2, facts_total: 2, wrong_facts: 0, words: 100, words_per_fact: 50, mean_sentence_words: 10, long_sentences: 0, slop_hits: 1 };
+  const judged = (lines: LedgerLine[], judges: (t: Trial) => Trial["judges"]): LedgerLine[] =>
+    lines.map((l) => (l.kind === "trial" ? ({ ...l, metrics: metrics(docMetrics), judges: judges(l) } as Trial) : l));
+
+  test("changing judge values never changes the result", () => {
+    for (const specs of [helps(), noisy]) {
+      const lines = world(specs);
+      const reference = run(judged(lines, () => undefined));
+      const variants: ((t: Trial) => Trial["judges"])[] = [
+        (t) => ({ jev: scores(t.arm === "rig" ? 1 : 0) }),
+        (t) => ({ jev: scores(t.arm === "rig" ? 0 : 1), basal: scores(0.5) }),
+        () => ({ basal: { ...scores(0), model: null, pairwise: null } }),
+        (t) => ({ jev: scores((t.trial * 7 + t.task.length) % 10 / 10), basal: scores(t.trial % 2) }),
+      ];
+      for (const variant of variants) assert.deepEqual(run(judged(lines, variant)), reference);
+    }
+  });
+
+  test("doc metrics join the secondary metrics only when trials carry them", () => {
+    const lines = world(helps());
+    assert.equal(run(lines).secondary.some((m) => m.metric === "words"), false);
+    assert.equal(run(judged(lines, () => undefined)).secondary.find((m) => m.metric === "words")?.tasks, N);
+  });
+});
