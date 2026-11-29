@@ -1,4 +1,4 @@
-// lib/state/diff.ts — internal to state. A small line diff for E_ADOPT_MISMATCH and E_DRIFT output.
+// Internal to state. A small line diff for E_ADOPT_MISMATCH and E_DRIFT output.
 
 const MAX_LINES = 2000;
 

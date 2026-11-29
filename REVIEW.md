@@ -7,10 +7,10 @@ What to check when you review a change to rig. Read [AGENTS.md](./AGENTS.md) for
 - **A write bypasses the gate or the journal.** Only `rig apply` writes into `~`, and the ten-check gate runs before every write. No flag may skip a check. Look for new flags, environment variables, or early returns that skip `lib/gate`.
 - **A new write path is missing from the docs.** Every path rig writes or refuses to write is listed in [docs/harnesses.md](./docs/harnesses.md). The code and that file must agree.
 - **Undo is no longer exact.** `rig apply --undo <run-id>` must restore the prior bytes. A new write kind needs a backup and a journal entry.
-- **A secret or private detail enters the repository.** This includes tokens, `.env` content, personal paths, account names, private hosts, and private pack names. `evals/` is scanned for these.
+- **A secret or private detail enters the repository.** This includes tokens, `.env` content, personal paths, account names, private hosts, and private pack names. Ledger lines in `evals/ledger.jsonl` are scanned for these.
 - **A pin changes without its seal or lock update.** A change under `packs/core/` needs `rig pin check core` and `rig pin set core`. A change to `rig.lock.json` must come from a `rig pin` or `rig pack` command, not from a hand edit.
 - **A runtime dependency appears.** `package.json` must declare none, and every devDependency must be pinned to an exact version.
-- **`evals/history.jsonl` loses a line or changes an old line.** It is append-only.
+- **`evals/ledger.jsonl` loses a line or changes an old line.** It is append-only.
 - **A check becomes ackable that was not, or an ack loses its guard.** `pin` and `budget` findings can never be acked. An ack needs a `reason`, an `expires` date, and a hash of the exact bytes.
 
 ## Look closely at

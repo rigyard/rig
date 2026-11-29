@@ -1,4 +1,4 @@
-// lib/state/txn.ts — internal to state. apply.lock and the journaled executor shared by apply and undo.
+// Internal to state. apply.lock and the journaled executor shared by apply and undo.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";

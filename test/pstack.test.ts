@@ -1,5 +1,5 @@
 // The pstack model rules as `whole` files with keep_header, declared in a pack.json `model_surfaces`.
-// Done-check of docs/plan/v0-slices.md S3.3 (the header lines).
+// Done-check of docs/archive/v0-slices.md S3.3 (the header lines).
 // Each test runs bin/rig.ts on a fixture HOME whose repo root (~/rig) is a temp copy of this repo's data.
 
 import assert from "node:assert/strict";

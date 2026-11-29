@@ -1,4 +1,4 @@
-// lib/state/recover.ts — internal to state. Classify every intent of an open journal by the bytes on disk.
+// Internal to state. Classify every intent of an open journal by the bytes on disk.
 
 import { appendState, writeState } from "../fs.ts";
 import { backupRel, journalRel, listJournals, readJournal } from "./journal.ts";

@@ -1,0 +1,7 @@
+extends: existence
+message: "'Not X but Y' framing: '%s'."
+level: warning
+ignorecase: true
+nonword: true
+tokens:
+  - '\b(?:is|are|was|were|it''s|this|that)\s+not\s+(?:just|only|merely|about)?\s*[\w-]+(?:\s+[\w-]+){0,4},?\s+(?:but|it''s|it is)\s+[\w-]+'

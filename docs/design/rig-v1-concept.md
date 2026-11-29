@@ -1,8 +1,6 @@
 # rig v1 concept
 
-Status: concept, agreed with the user over five review iterations on 2026-11-05, and revised the same day for the `craft` install shape. It replaces the v0 direction "rig links an installed pstack". The ADRs in `docs/decisions/` are history until a decision here or in [rig-v1-first-seed.md](rig-v1-first-seed.md) confirms or replaces them.
-
-Status (2026-11-27): the first seed of phase 3 is merged as #42, and the pins have moved since (`rig.lock.json`). Antigravity became the fifth harness in #76 ([decision 0027](../decisions/0027-antigravity-harness-and-eval-framework.md)).
+Status: concept, agreed on 2026-11-05. The first seed of phase 3 is merged as #42 (2026-11-27), and the pins have moved since (`rig.lock.json`). Antigravity became the fifth harness in #76 ([decision 0027](../decisions/0027-antigravity-harness-and-eval-framework.md)). The concept replaces the v0 direction "rig links an installed pstack". The ADRs in `docs/decisions/` are history until a decision here or in [rig-v1-first-seed.md](rig-v1-first-seed.md) confirms or replaces them.
 
 ## What rig is
 
@@ -294,7 +292,7 @@ The same runner then tested two public claims, each preregistered with 8 trials 
 
 #### Findings from the first runs of rig's install
 
-Four findings from `evals/runs/` on 2026-11-11 and 2026-11-12. Each run's `summary.json` holds the numbers and the limits.
+Four findings from the eval runs of 2026-11-11 and 2026-11-12. Each run's `summary.json` held the numbers and the limits. Evals v2 removed the run folders on 2026-11-29. Git history keeps them, and [evals/v1-findings.md](../../evals/v1-findings.md) keeps what v2 reuses.
 
 **One clause of the frame on Opus.** The frame is the one file that the model always reads. `2026-11-12-opus-frame-ablation` removed one clause from it: "and the smallest change that meets it" (`rules/rig-frame.md:5`). The earlier run `2026-11-11-rig-default-vs-vanilla` had shown Opus with rig at 1 of 6 on fx4b against 5 of 6 without it.
 
@@ -336,12 +334,12 @@ A unit leaves the stack only through a reviewed `disable` in a pull request, nev
 |---|---|---|
 | 1. Subtract | Remove the v0 provider path: workflow providers, slots, the v0 `/craft` provider command, installed-plugin pins. | `npm test` passes with no provider code. |
 | 2. Mechanisms | Vendoring with root and excludes, the links check, the mode skill renderer, port records. | Each mechanism passes its unit and synthetic end-to-end tests. |
-| 3. First seed | The default config seeded from pstack `2776ddd` and gstack `b406820` into all four harnesses. | The first-seed end-to-end test passes, and a live Claude Code run uses the mode skill. |
+| 3. First seed | The default config seeded from pstack `2776ddd` and gstack `b406820` into all four harnesses of that time. Since 2026-11-27 there are five: Antigravity came in #76. | The first-seed end-to-end test passes, and a live Claude Code run uses the mode skill. |
 | 4. Breadth | Business steps, an OpenSpec artifact pack, a team config repo template, more gstack ports, the evidence ledger and the first effect pilot. | Each item has its own plan. |
 
 The v0 `/craft` was the provider entry command. Phase 1 removes it. The v1 `/craft` is the mode skill, and phase 2 adds it.
 
-The program plan for phases 1 to 3 is [docs/plan/v1-first-seed-prs.md](../plan/v1-first-seed-prs.md).
+The program plan for phases 1 to 3 is [docs/archive/v1-first-seed-prs.md](../archive/v1-first-seed-prs.md).
 
 ## Trade-off register
 

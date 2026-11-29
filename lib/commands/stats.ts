@@ -9,7 +9,7 @@ import type { ParsedArgs } from "../commands.ts";
 
 /**
  * Hook mode: the session-end hook pipes its JSON on stdin. Prints 0 bytes and returns 0 on every error, including
- * a world that does not load: a hook must never fail the harness session (section 13).
+ * a world that does not load: a hook must never fail the harness session (rig-architecture.md section 13).
  * @param {NodeJS.ProcessEnv} env @returns {0}
  */
 function hook(env) {

@@ -1,4 +1,4 @@
-// lib/state/migrate.ts: a recorded entry whose placement kind changed since rig wrote it.
+// A recorded entry whose placement kind changed since rig wrote it.
 
 type Sig = {sha: string | null, mode: number | null};
 type Recorded = {kind: string, sha256?: string, mode?: number};

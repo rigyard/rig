@@ -1,5 +1,3 @@
-// lib/stack.ts — public: compose
-
 import { adopted, compileMode } from "./mode.ts";
 import type { Mode, UnitRef } from "./mode.ts";
 import type { World } from "./world.ts";

@@ -1,5 +1,4 @@
-// lib/state.ts — public: plan, apply, undo
-// internals: lib/state/observe.ts, journal.mjs, recover.mjs, txn.mjs, diff.mjs
+// Internals: lib/state/*.ts.
 //
 // Cell, block, json-element and keep_header entries need targets.patch. It is injected as opts.patch
 // (or world.patch) so this module does not import lib/targets.ts.

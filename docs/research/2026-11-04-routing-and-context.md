@@ -105,7 +105,7 @@ Also a rug-pull guard: a content hash per pinned SHA. Snyk Agent Scan is opt-in 
 
 ## Minimal gate for v0
 
-The design draft v4 adopts this set and adds `injection`, `budget` and `private_terms`. See [the design draft](../design/rig-design-draft.md), section "Safe seeding".
+The design draft v4 adopts this set and adds `injection`, `budget` and `private_terms`. See [the design draft](../archive/rig-design-draft.md), section "Safe seeding".
 
 - Checks: `pin`, `exec`, `secret`, `unicode` with pipe-to-shell, `license`, `cve`, plus `telemetry` for providers.
 - `cve` runs only when a dependency manifest exists. With no scanner and no cached result it blocks.

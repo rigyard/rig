@@ -1,4 +1,3 @@
-// lib/mode.ts — public: compileMode, modeFiles, insertAnchor, stripAnchor, adopted, modeShapeError
 // Owns the mode skill data, its compile and its render. Pure: reads nothing from disk.
 
 import type { RigError, Unit } from "./stack.ts";

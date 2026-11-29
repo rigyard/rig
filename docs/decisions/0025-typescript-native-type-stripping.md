@@ -23,5 +23,5 @@ rig has these limits: no runtime npm dependencies, no build step, and a generic 
 - Install from a checkout with `npm link`. Do not use `npm i -g` from a git URL. Node does not strip types in files under `node_modules`, so `bin/rig.ts` fails there.
 - Tests run with no install step. Only the typecheck job runs `npm ci`.
 - Relative imports name the `.ts` file, for example `./world.ts`.
-- `scripts/migrate-to-ts.mjs` did the one-time move from `.mjs` and JSDoc. It stays in the repository, because a branch from before the move can run it again.
+- `scripts/migrate-to-ts.mjs` did the one-time move from `.mjs` and JSDoc. It was removed on 2026-11-29, after the move. A branch from before the move can restore it from git history.
 - The baseline starts high, because most JSDoc-only code has no annotations. Follow-up work lowers it one directory at a time.

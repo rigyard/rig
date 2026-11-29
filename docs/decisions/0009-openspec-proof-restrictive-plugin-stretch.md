@@ -1,6 +1,6 @@
 # 0009. OpenSpec proves pluggability, a restrictive SDLC plugin is a stretch
 
-- Status: Accepted (priority). The go/no-go threshold text is Proposed.
+- Status: Accepted (priority). The go/no-go threshold text is Proposed. Superseded on 2026-11-05 by the [v1 concept](../design/rig-v1-concept.md).
 - Date: 2026-11-04
 
 ## Context

@@ -1,5 +1,3 @@
-// lib/world.ts — public: loadWorld, projectDeclaration, declaredDirs, encode, readEvidence
-
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,7 +83,7 @@ export type TargetRecord = {
 export type ReadDir = {path: string, writable: boolean, plugin?: boolean, dedupe: "none"|"identical-bytes"|"by-name"};
 export type AgentFormat = {dir: string, format: "claude-md"|"codex-toml"|"cursor-md"|"antigravity-md"};
 
-/** A model surface: {path, kind, consumer} plus the kind's parameters (section 8). */
+/** A model surface: {path, kind, consumer} plus the kind's parameters (rig-architecture.md section 8). */
 export type ModelSurface = {
   /** may hold {role}, expanded over the consumer's roles */
   path: string;

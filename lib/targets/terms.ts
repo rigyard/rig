@@ -1,4 +1,4 @@
-// lib/targets/terms.ts — internal to targets. The vocabulary: {{rig:<term>}} placeholders, docs section 2.3.
+// Internal to targets. The vocabulary: {{rig:<term>}} placeholders, rig-architecture.md section 2.3.
 // Pure. One placeholder form exists; no free-string rewrite.
 
 const PLACEHOLDER = /\{\{rig:([^{}]*)\}\}/g;

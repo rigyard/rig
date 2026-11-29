@@ -1,4 +1,4 @@
-// Live lanes of the first seed (docs/plan/v1-first-seed-prs.md, seed, lanes 1 to 10) and of the frame triggers. Opt-in: RIG_LIVE=1.
+// Live lanes of the first seed (docs/archive/v1-first-seed-prs.md, seed, lanes 1 to 10) and of the frame triggers. Opt-in: RIG_LIVE=1.
 // RIG_LIVE_PLUGINS and RIG_LIVE_GSTACK override the upstream URLs, for example with file:// clones.
 // A case reads a transcript only for tool names, file paths and the final reply. It copies no message text to disk.
 

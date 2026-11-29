@@ -1,4 +1,4 @@
-// lib/metrics.ts — public: stats, recordSession. Both go through the internal record().
+// stats and recordSession both go through the internal record().
 import type { ReadDir, World } from "./world.ts";
 // Store line fields beyond the doc's MetricsLine: `side_usage`, the same shape as `models`, for usage billed on calls
 // outside the main conversation (Claude advisor iterations, omp model_usage records). Omitted when empty.

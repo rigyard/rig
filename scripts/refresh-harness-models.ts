@@ -1,4 +1,4 @@
-// scripts/refresh-harness-models.ts — rewrites the snapshot test/fixtures/harness-models/listed.json from the model
+// Rewrites the snapshot test/fixtures/harness-models/listed.json from the model
 // lists of the three harness CLIs: `cursor-agent --list-models`, `codex debug models` and `omp models`. None of them
 // opens a model session. test/models-harness-ids.test.ts checks tiers.json and the rendered tables against the
 // snapshot; this script is how the snapshot follows a harness release.
