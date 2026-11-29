@@ -4,14 +4,14 @@ This guide shows you how to run an existing eval on a new model, harness or effo
 
 ## Know what the repository holds
 
-The repository holds everything that you need to run the unit `rule:bug-fix-callers` on fixtures fx3, fx4b, fx5 and fx6 by hand. It does not hold a live trial runner or the other fixtures.
+The repository holds everything that you need to run the unit `rule:bug-fix-callers` on fixtures fx3, fx4b, fx5, fx6 and fx6b by hand. It does not hold a live trial runner or the other fixtures.
 
 | Part | Where it is |
 | --- | --- |
 | Results, `summary.json`, preregistrations | `evals/runs/` and `evals/history.jsonl` |
 | Schema and privacy gate | `scripts/evals-history.ts`, tested by `test/evals-history.test.ts` |
 | Trend | `scripts/evals-trend.ts` |
-| fx3, fx4b, fx5 and fx6: project trees, primary graders, prompts, and the rule text | `evals/fixtures/`. [fixtures/README.md](./fixtures/README.md) defines each fixture, its grader and its hashes |
+| fx3, fx4b, fx5, fx6 and fx6b: project trees, primary graders, prompts, and the rule text | `evals/fixtures/`. [fixtures/README.md](./fixtures/README.md) defines each fixture, its grader and its hashes |
 | Prepare and grade one trial | `scripts/eval-fixture.ts`, tested by `test/eval-fixture.test.ts` |
 | Suite planner | `scripts/eval-runner.ts`. It plans a suite and runs mock trials. It cannot run live trials, because it does not start a harness |
 | The other fixtures and graders (ord, job-hub, rig-history and SWE-rebench), the secondary fx4b grader, and the live trial runner of earlier runs | Not in the repository |
@@ -22,7 +22,7 @@ Do not run `scripts/eval-runner.ts --record`. Without `--dry-run` it writes no t
 
 ## Plan the run
 
-1. Pick the unit and the fixtures from an earlier run. Reuse its fixture and grader hashes, so that your cells join the existing trend groups. `node scripts/eval-fixture.ts hash <fx>` prints them for fx3, fx4b, fx5 and fx6.
+1. Pick the unit and the fixtures from an earlier run. Reuse its fixture and grader hashes, so that your cells join the existing trend groups. `node scripts/eval-fixture.ts hash <fx>` prints them for fx3, fx4b, fx5, fx6 and fx6b.
 2. Name each configuration by three values: the harness, the model id as the harness reports it, and the effort. Use `default` when you pass no effort flag.
 3. Keep the arms of the earlier run. For `rule:bug-fix-callers` the arms are `rule` and `none`.
 4. Choose the number of trials per cell. Use 5 or more for a claim. A smoke run of 3 trials per cell checks the setup and gives descriptive numbers only.

@@ -3,9 +3,9 @@
 | Field | Value |
 | --- | --- |
 | Status | Living record. Update it when a run lands in `history.jsonl` |
-| Covers | 20 runs, 2026-11-10 to 2026-11-28 |
+| Covers | 22 runs, 2026-11-10 to 2026-11-29 |
 | Source | [`history.jsonl`](./history.jsonl) and each run's `summary.json` under [`runs/`](./runs/) |
-| Last updated | 2026-11-28 |
+| Last updated | 2026-11-29 |
 
 ## Summary
 
@@ -52,6 +52,8 @@ The rule is one sentence in the project instruction file. Passes are pooled over
 | omp with deepseek/deepseek-v4.1-flash, effort high, draft fx5 and fx6 (pooled over the two) | 3/6 | 3/6 | **Smoke**, no claim. **Floor** on fx5 (0/3 in both arms). **Ceiling** on fx6 (3/3 in both arms) |
 | Claude Code with claude-haiku-5-5, effort medium, draft fx5 and fx6 (pooled over the two) | 3/6 | 0/6 | **Smoke**, no claim. **Floor** on fx5 (0/3 in both arms). On fx6 the rule arm fails the scope check in 3 of 3, because its reproducer went to `src/` |
 | Claude Code with claude-sonnet-5-5, effort low, draft fx5 and fx6 (pooled over the two) | 3/6 | 0/6 | **Smoke**, no claim. Same pattern as Haiku: **Floor** on fx5, and the rule arm fails the fx6 scope check in 3 of 3 |
+| Claude Code with claude-haiku-5-5, effort medium, draft fx6b (fx6 with a fixed scope check) | 3/3 | 3/3 | **Smoke**, no claim. **Ceiling** in both arms. The rule arm costs about 2 times more and takes about 2 times more turns |
+| Claude Code with claude-sonnet-5-5, effort low, draft fx6b | 3/3 | 3/3 | **Smoke**, no claim. **Ceiling** in both arms. The rule arm costs about 1.9 times more and takes about 3 times more turns |
 
 ## Do the third-party skills help?
 
@@ -78,7 +80,7 @@ In the job hub row, a pass means that a trial found all five planted bugs.
 
 - Every rig-arm trial that did not start with `/craft` left the craft hub unread: 0 of 70 trials. Those arms measured the always-on rig context, not the hub. The arms that typed `/craft` first opened the hub in 31 of 34 trials, and with Opus they still passed 0 of 6 on fx4b.
 - fx3, fx4b, fx5 and fx6 and their graders are now in this repository, so an outside contributor can rerun those cells by hand. [CONTRIBUTING.md](./CONTRIBUTING.md) shows how. The other tasks and their graders are not in the repository, so an outside contributor cannot rerun those cells yet.
-- fx5 and fx6 have three smoke runs of 3 trials per arm: DeepSeek v4.1 flash through OpenRouter, and Claude Code with Haiku at effort medium and with Sonnet at effort low. fx5 sits at the floor on all three. fx6 is at the ceiling without the rule on all three, and the rule arm fails the scope check on both Claude models. So neither task measures the rule yet. The fx5 prompt also asks for `npm test`, which the Claude Code allowlist denies.
+- fx5 and fx6 have three smoke runs of 3 trials per arm: DeepSeek v4.1 flash through OpenRouter, and Claude Code with Haiku at effort medium and with Sonnet at effort low. fx5 sits at the floor on all three. fx6 is at the ceiling without the rule on all three, and the rule arm fails the scope check on both Claude models. So neither task measures the rule yet. fx6b, fx6 with a scope check that also accepts a reproducer next to the source, has one smoke run each on Haiku and Sonnet: 3/3 in both arms on both models, so it sits at the ceiling too. The fx5 prompt also asks for `npm test`, which the Claude Code allowlist denies.
 - Antigravity has no recorded cells. Its trials hit server capacity errors and timeouts and were quarantined. omp has one run with one cheap model, and it has no preregistration.
 - Only two tasks back most claims, and both were calibrated on Sonnet.
 - The Haiku rig run has no preregistration and 5 trials per cell, so its verdict is descriptive.
@@ -89,7 +91,7 @@ In the job hub row, a pass means that a trial found all five planted bugs.
 2. Should the other tasks and their graders be published as well, so that contributors can rerun those cells too?
 3. Should a run with fewer than 5 trials per cell, such as the Haiku smoke run in Appendix E, stay in `history.jsonl` as descriptive data?
 4. Does fx5 separate the arms on a model that sometimes passes it? DeepSeek, Haiku and Sonnet at low effort passed 0 of 6 across both arms each. A run on Opus or at a higher effort shows whether the README-conflict task can measure a rule effect at all.
-5. Should the grader of fx6 accept a reproducer under `src/`? The rule asks for a failing reproducer, and the grader allows one only under `test/` or with `repro` in its name. The rule arms of Haiku and Sonnet passed every behavior test and failed only on that name. Changing the grader makes a new trend group.
+5. fx6 failed correct work: the rule arms of Haiku and Sonnet passed every behavior test and failed only because the reproducer went to `src/duration.test.ts`. fx6b fixed the grader, and both arms pass 3/3 on both models. Is there a variant of the task where the rule changes the result, for example one with a second caller of the buggy code?
 
 ## Terms
 
@@ -118,7 +120,7 @@ In the job hub row, a pass means that a trial found all five planted bugs.
 
 ### A. Verdict of each run
 
-Source: `verdict` of each `runs/<run>/summary.json`, copied verbatim by script on 2026-11-28.
+Source: `verdict` of each `runs/<run>/summary.json`, copied verbatim by script on 2026-11-29.
 
 
 | Run | Label | Verdict text, verbatim from `summary.json` |
@@ -143,6 +145,8 @@ Source: `verdict` of each `runs/<run>/summary.json`, copied verbatim by script o
 | [`2026-11-28-draft-fixtures-deepseek`](./runs/2026-11-28-draft-fixtures-deepseek/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 in both arms |
 | [`2026-11-28-draft-fixtures-haiku`](./runs/2026-11-28-draft-fixtures-haiku/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 without the rule and 0/3 with it, the rule failures all on the scope check |
 | [`2026-11-28-draft-fixtures-sonnet`](./runs/2026-11-28-draft-fixtures-sonnet/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx5 0/3 in both arms, fx6 3/3 without the rule and 0/3 with it, the rule failures all on the scope check |
+| [`2026-11-29-fx6b-haiku`](./runs/2026-11-29-fx6b-haiku/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx6b 3/3 without the rule and 3/3 with it |
+| [`2026-11-29-fx6b-sonnet`](./runs/2026-11-29-fx6b-sonnet/) | `descriptive` | no preregistration, 3 trials per cell, no claim: fx6b 3/3 without the rule and 3/3 with it |
 
 ### B. Cells by run
 
@@ -359,6 +363,20 @@ Source: the cell lines of `history.jsonl`, rendered by script on 2026-11-28. Cos
 | `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx5` | `none` | 0/3 | 0.050 | 7.0 |
 | `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx6` | `rule` | 0/3 | 0.078 | 9.7 |
 | `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx6` | `none` | 3/3 | 0.039 | 3.0 |
+
+`2026-11-29-fx6b-haiku`
+
+| Unit | Model, effort | Fixture | Arm | Pass k/n | Mean cost USD | Mean turns |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rule:bug-fix-callers` | claude-haiku-5-5, medium | `fx6b` | `rule` | 3/3 | 0.006 | 10.7 |
+| `rule:bug-fix-callers` | claude-haiku-5-5, medium | `fx6b` | `none` | 3/3 | 0.003 | 5.3 |
+
+`2026-11-29-fx6b-sonnet`
+
+| Unit | Model, effort | Fixture | Arm | Pass k/n | Mean cost USD | Mean turns |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx6b` | `rule` | 3/3 | 0.076 | 9.7 |
+| `rule:bug-fix-callers` | claude-sonnet-5-5, low | `fx6b` | `none` | 3/3 | 0.040 | 3.0 |
 
 
 ### C. Judge lines

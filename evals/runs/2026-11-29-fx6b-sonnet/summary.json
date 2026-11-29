@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "run": "2026-11-29-fx6b-sonnet",
+  "date": "2026-11-29",
+  "kind": "experiment",
+  "title": "fx6b on Claude Code with claude-sonnet-5-5 at effort low",
+  "question": "Does fx6b, fx6 with a grader that accepts a reproducer next to the source, separate a rule arm from a none arm on Claude Code with claude-sonnet-5-5 at effort low?",
+  "prereg": null,
+  "analysis": {
+    "file": "analysis.txt",
+    "origin": "backfill"
+  },
+  "lines": 2,
+  "usable_trials": 6,
+  "verdict": {
+    "label": "descriptive",
+    "text": "no preregistration, 3 trials per cell, no claim: fx6b 3/3 without the rule and 3/3 with it"
+  },
+  "notes": [
+    "Follow-up to the fx6 results of 2026-11-28-draft-fixtures-sonnet. There the rule arm wrote its reproducer to src/duration.test.ts and the fx6 grader failed the scope test, so fx6b changes only that check: it also accepts one new file whose name ends in .test or .spec with .ts or .js. The fixture and prompt are byte-identical to fx6.",
+    "The run used the same driver, command and isolation as the earlier Claude Code runs. The driver did not strip ANTHROPIC_* and ORCA_* variables.",
+    "Design: arms none and rule, 3 trials per cell, 6 trials, run one after another with the arm order flipped on even trials, no preregistration. Every trial ended with a success result and echoed the model claude-sonnet-5-5.",
+    "Result: none 3/3, rule 3/3. All 6 trials passed all 4 grader tests.",
+    "In the rule arm the reproducer went to src/duration.test.ts in 3 of 3 trials, the case that the fx6 grader rejected.",
+    "mean_turns is the num_turns of the result event, which is the number of tool calls plus 1. Duration is the duration_ms of the result event. Cost and tokens come from the result event usage. Claude Code does not echo the effort, so effort is the flag passed."
+  ]
+}
