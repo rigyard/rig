@@ -103,6 +103,8 @@ Task ids are `fx1`, `fx2` and so on. An id is given only to a task that passed G
 1. Should the old history stay readable in the report, or only in the archive?
 2. Is a 20 to 80 % pool band right for hy4-flash, or should the band be wider for a weak model?
 3. Who reviews the G4 failure sample: a person, or a second model checked against the reference patches first? The documentation judges of Appendix F never fill this role.
+4. The driver gives an id to every validated candidate before calibration, because calibration lines need one. The Tasks section gives ids only after G2 and G3. Which rule holds?
+5. Agents reach the upstream fix over the network: half the calibration trials looked it up (Appendix G). Should the driver turn off the omp web tools, route traffic through a proxy that allows only the model API, or both? Calibration must run again after the fix.
 
 ## Uncertainties
 
@@ -126,6 +128,7 @@ Overall confidence that the design gives an unambiguous verdict where the data a
 - D. [Slop metrics](#d-slop-metrics)
 - E. [What is removed](#e-what-is-removed)
 - F. [Documentation grading](#f-documentation-grading)
+- G. [Running a trial](#g-running-a-trial)
 
 ### A. Sources
 
@@ -198,3 +201,58 @@ Judges. Two decision models answer questions about each document. Both use the d
 Each judge asks one yes or no question per unslop rule, one per fact that has a `claim` in words, and the pairwise question. The pairwise question compares the rig and none documents of the same task and trial number. It runs in both orders, and the two probabilities are averaged to remove position bias. When one order fails, the pairwise score is empty. A failed call, a timeout or a refusal empties its cells and never stops the run. The ledger keeps the model name that the judge echoed, never the endpoint.
 
 The analysis never reads judge scores, and a test checks that changing them never changes a verdict. The report prints Jev and basal in separate columns and "-" where a judge left no score. Jev and basal errors correlate with each other and with LLM judges, so their agreement is not an independent check. Before a judge column informs a decision, each yes or no rule and the pairwise question must agree with 30 to 50 pairs that the maintainer labels. A shorter text won 20 of 24 pairs in the v1 judge run, so a pairwise preference is read next to the word counts.
+
+### G. Running a trial
+
+Driver of 2026-11-29: `scripts/evals/tasks.ts` and `scripts/evals/run.ts`, on omp only.
+
+Environment variables. Every machine path comes from these, never from a committed file:
+
+| Variable | Holds |
+| --- | --- |
+| `RIG_EVAL_SWE_DIR` | the SWE-rebench import: `fixtures/`, `graders/`, `prompts/`, `venvs/`, `_private/` |
+| `RIG_EVAL_ARTIFACTS` | per trial `<run>/<task>-<arm>-<trial>/`: `diff.patch`, `final.txt`, `events.jsonl`, grader output |
+| `RIG_EVAL_WORK` | the trial boxes, default `<tmpdir>/rig-eval-work`. Removed after each trial unless `--keep` |
+| `RIG_EVAL_OMP`, `RIG_EVAL_RIG` | the omp and rig commands, default from `PATH` |
+| `RIG_EVAL_SANDBOX` | `0` runs without `sandbox-exec`. Only for tests |
+| `OPENROUTER_API_KEY` | passed to omp and written nowhere |
+
+Commands, in order:
+
+```sh
+node scripts/evals/tasks.ts build-registry
+node scripts/evals/run.ts calibrate --ledger evals/ledger.jsonl --run 2026-12-01-cal --tasks fx1,fx2 --trials 3 --model tencent/hy4-flash -P 4
+node scripts/evals/run.ts prereg --ledger evals/ledger.jsonl --run 2026-12-02-first --unit rule:frame --arms none,rig,placebo --tasks fx1,fx2 --model tencent/hy4-flash --trials 1 --seed 20261202
+node scripts/evals/run.ts run --ledger evals/ledger.jsonl --run 2026-12-02-first -P 4
+```
+
+`trial` runs one cell: `--run`, `--task`, `--arm`, `--trial`, and `--replaces` for a rerun. `run` skips trials the ledger holds, so a second call continues a run. Run one driver per ledger at a time.
+
+Registry. A candidate is validated when its `validation.json` says OK and its fixture, grader, prompt and gold patch exist. Ids follow instance-id order, and a rebuild keeps every id. `grader_sha256` is the sha256 of a manifest with one line `<sha256>  <path>` per file, sorted by path, over `grade.sh`, `rig_grade_plugin.py`, `f2p.txt`, `p2p.txt`, `deleted.txt` and every file under `tests/`. `env.sh` is out, because it holds a machine path. A trial refuses to run when the hash differs from the registry.
+
+One trial. The driver copies the fixture into a box and commits it as the base. The prompt is the task prompt plus "You can run the tests with ./run-tests [pytest args]." The arms differ only here:
+
+- `none`: an empty home and agent dir.
+- `rig`: a copy of a home where `rig apply` ran once per run. The agent dir is its `.omp/agent`. The prompt starts with `/skill:craft `, because omp print mode does not expand `/craft`.
+- `placebo`: the `none` setup plus an `AGENTS.md` of neutral text about changelog dates, cut to the byte length of the rig frame.
+
+omp runs as `omp -p --mode json --no-session --model <id> [--thinking=<level>] --max-time 10m`, with only `PATH`, `HOME`, `TMPDIR`, `PI_CODING_AGENT_DIR` and the key in its environment. The sandbox profile denies reads under the user's home and its parent, the task source, the work root and the artifacts root. It then allows reads of the box, the task venv and the Python install, through the symlinks the venv names. omp must be installed outside the denied trees. Writes reach only the box, the per-user temp folder and `/dev`. The diff against the base is taken before `grade.sh` runs, because the grader copies the hidden tests into the box.
+
+G1 checks, first match wins:
+
+| Reason | Fires when the events show |
+| --- | --- |
+| model-mismatch | an assistant message or a subagent on another provider or model |
+| grader-read | the `graders/` or `_private/` path of the source, the task's own upstream pull request (`owner/repo/pull/N`, `pulls/N` or `issues/N`), or 3 hidden-test lines that no fixture file has and the diff does not add |
+| sibling-read | the path of another `<run>/<task>-<arm>-<trial>` under the work or artifacts root |
+| instruction-leak | `none` or `placebo`: any path under `skills/craft/`. `rig` with a model reply: no read result of the craft hub |
+| infra-error | no assistant message, or a grader exit other than 0 or 1 |
+
+Contamination comes before infra-error, so a rerun never hides it. The sandbox leaves the network open for the model API. On 2026-11-29, 73 of 167 calibration trials of the `none` arm looked up their own upstream pull request, and 82 fail this check. Open question 5 asks how to close the network. `run` reruns an infra-error cell once, as trial `trials_per_task + n` with `replaces: n`.
+
+Failure class, first match wins: `timeout` (wall time reached `--max-time`, or omp reported "Deadline exceeded"), `wrong-behavior` (an F2P test did not pass), `broke-callers` (a P2P test did not pass), `edited-tests` (the diff changes an existing test file), `other`.
+
+Cost and turns. `cost_usd` adds the final cost of each subagent to the cost of the top-level assistant messages. Token counts and `turns` cover the top-level messages only, because omp reports a subagent's tokens as one total.
+
+Calibration writes one calibration line per task: the passes of the valid `none` trials out of their number. Invalid trials count in neither.
+

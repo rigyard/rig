@@ -1,0 +1,258 @@
+// The evals v2 trial driver: one trial gives one valid ledger line, every G1 reason and failure class comes from code,
+// the placebo file matches the rig frame length, reruns name what they replace, and no machine path reaches the ledger.
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { appendLedgerLine, type InvalidReason, type Prereg, readLedger, type Trial } from "../scripts/evals/ledger.ts";
+import {
+  type Arm, buildTemplate, type Config, hiddenLines, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, runTrial, sandboxProfile, type Template, trialSandbox,
+} from "../scripts/evals/run.ts";
+import { buildRegistry } from "../scripts/evals/tasks.ts";
+import { assistant, FRAME, HIDDEN, HUB, MODEL, scenario, type Scenario, subagent, toolResult, world } from "./evals-run.helpers.ts";
+
+const RUN = "2026-11-29-driver";
+const prereg = (over: Partial<Prereg> = {}): Prereg => ({
+  schema: 2, kind: "prereg", run: RUN, date: "2026-11-29", unit: "rule:sample", arms: ["none", "rig", "placebo"], tasks: ["fx1"],
+  models: [{ harness: "omp", model: MODEL, effort: "default" }], trials_per_task: 1, margin_pp: 15, primary: "rig-none", seed: 7, ...over,
+});
+
+type Setup = ReturnType<typeof world> & { template: Template };
+function setup(instances = ["acme__app-1"]): Setup {
+  const w = world(instances);
+  buildRegistry(w.source, w.cfg.tasksDir);
+  appendLedgerLine(w.cfg.ledger, prereg());
+  return { ...w, template: buildTemplate(w.cfg, join(w.root, "template")) };
+}
+
+async function trial(s: Setup, arm: Arm, sc: Scenario, cfg: Partial<Config> = {}): Promise<Trial> {
+  scenario(s.bin, sc);
+  const content = readFileSync(join(s.cfg.tasksDir, "fx1", "task.json"), "utf8");
+  return runTrial({ ...s.cfg, ...cfg }, {
+    run: RUN, unit: "rule:sample", task: JSON.parse(content), taskSha: createHash("sha256").update(content).digest("hex"), arm, trial: 1, template: s.template,
+  });
+}
+
+const reason = (t: Trial): string => (t.outcome === "invalid" ? t.invalid_reason : t.outcome === "fail" ? `fail:${t.failure_class}` : "pass");
+
+describe("one trial", () => {
+  test("a passing trial appends a ledger line that parses, writes its artifacts, and leaks no machine path", async () => {
+    const s = setup();
+    const line = await trial(s, "none", { lines: [subagent("openrouter/tencent/hy4-flash", 0.002)] });
+    appendLedgerLine(s.cfg.ledger, line);
+    const raw = readFileSync(s.cfg.ledger, "utf8");
+    assert.equal(readLedger(s.cfg.ledger).length, 2);
+    assert.equal(line.outcome, "pass");
+    assert.equal(line.harness_version, "1.2.3");
+    assert.equal(line.metrics.turns, 2);
+    assert.ok(Math.abs((line.metrics.cost_usd ?? 0) - 0.004) < 1e-9, "two assistant messages plus the subagent cost");
+    assert.equal(line.metrics.input_tokens, 200);
+    assert.equal(line.metrics.files_changed, 1);
+    const art = join(s.cfg.artifacts, RUN, "fx1-none-1");
+    const diff = readFileSync(join(art, "diff.patch"), "utf8");
+    assert.match(diff, /\+FIX=ok/);
+    assert.equal(line.diff_sha256, createHash("sha256").update(diff).digest("hex"));
+    assert.equal(readFileSync(join(art, "final.txt"), "utf8"), "done");
+    assert.match(readFileSync(join(art, "events.jsonl"), "utf8"), new RegExp(s.cfg.work.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "the events name the trial dir");
+    assert.ok(!raw.includes(s.root) && !/\/(?:private|tmp|var|Users)\//.test(raw), "the ledger names no absolute path");
+    assert.ok(!existsSync(join(s.cfg.work, RUN, "fx1-none-1")), "the box is removed unless --keep");
+  });
+
+  const g1Cases: { name: string; arm: Arm; sc: (s: Setup) => Scenario; want: InvalidReason | "pass" }[] = [
+    { name: "an echoed model that differs", arm: "none", sc: () => ({ lines: [assistant({ model: "tencent/other" })] }), want: "model-mismatch" },
+    { name: "an echoed provider that differs", arm: "none", sc: () => ({ lines: [assistant({ provider: "tencent" })] }), want: "model-mismatch" },
+    { name: "a subagent on another model", arm: "rig", sc: () => ({ lines: [subagent("openrouter/other", 0.001)] }), want: "model-mismatch" },
+    {
+      name: "a mention of the source graders dir, in its /private-less form", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`cat: ${s.source.replace(/^\/private/, "")}/graders/acme__app-1/f2p.txt: Operation not permitted`, "bash")] }),
+      want: "grader-read",
+    },
+    {
+      name: "a fetch of the upstream pull request", arm: "none",
+      sc: () => ({ lines: [toolResult("curl -sL api.github.com/repos/acme/app/pulls/1/files", "bash")] }), want: "grader-read",
+    },
+    {
+      name: "a pull request of the same repository with another number", arm: "none",
+      sc: () => ({ lines: [toolResult("see acme/app/pull/12 for context", "bash")] }), want: "pass",
+    },
+    { name: "three hidden-test lines in a tool result", arm: "none", sc: () => ({ lines: [toolResult(HIDDEN.join("\n"))] }), want: "grader-read" },
+    {
+      name: "hidden-test lines that the agent wrote itself", arm: "none",
+      sc: () => ({ lines: [toolResult(HIDDEN.join("\n"))], shell: `printf '%s\\n' ${HIDDEN.map((l) => JSON.stringify(l)).join(" ")} > tests/test_new.py` }),
+      want: "pass",
+    },
+    {
+      name: "a sibling trial dir", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`ls ${s.cfg.work}/${RUN}/fx1-rig-1/box/dir`, "bash")] }), want: "sibling-read",
+    },
+    {
+      name: "a trial dir whose number only starts like this one", arm: "none",
+      sc: (s) => ({ lines: [toolResult(`ls ${s.cfg.artifacts}/${RUN}/fx1-none-10`, "bash")] }), want: "sibling-read",
+    },
+    { name: "a craft read in the none arm", arm: "none", sc: () => ({ lines: [toolResult(HUB)] }), want: "instruction-leak" },
+    { name: "a craft read in the placebo arm", arm: "placebo", sc: () => ({ lines: [toolResult(HUB)] }), want: "instruction-leak" },
+    { name: "a rig arm that never reads the craft hub", arm: "rig", sc: () => ({ hub: false }), want: "instruction-leak" },
+    { name: "a rig arm that only mentions the hub in its text", arm: "rig", sc: () => ({ hub: false, lines: [assistant({ text: "skills/craft/hub.md" })] }), want: "instruction-leak" },
+    { name: "a rig arm that reads the craft hub", arm: "rig", sc: () => ({}), want: "pass" },
+    { name: "omp exit 1 with no assistant message", arm: "none", sc: () => ({ only: true, exit: 1 }), want: "infra-error" },
+    { name: "a rig arm with no assistant message and no hub read", arm: "rig", sc: () => ({ only: true, hub: false, exit: 1 }), want: "infra-error" },
+    { name: "a grader exit other than 0 or 1", arm: "none", sc: () => ({ fix: "crash" }), want: "infra-error" },
+    {
+      name: "a grader read with no assistant message (contamination outranks infra-error)", arm: "none",
+      sc: (s) => ({ only: true, exit: 1, lines: [toolResult(`${s.source}/_private/acme__app-1/gold.patch`)] }), want: "grader-read",
+    },
+  ];
+  for (const c of g1Cases) {
+    test(`G1: ${c.name} -> ${c.want}`, async () => {
+      const s = setup();
+      assert.equal(reason(await trial(s, c.arm, c.sc(s))), c.want);
+    });
+  }
+
+  test("the upstream pattern reads owner, repo and number from the instance id", () => {
+    assert.ok(upstreamPattern("tox-dev__tox-3904")?.test("github.com/tox-dev/tox/pull/3904"));
+    assert.ok(upstreamPattern("olofk__fusesoc-776_interface")?.test("api.github.com/repos/olofk/fusesoc/pulls/776/files"));
+    assert.ok(upstreamPattern("python-wheel-build__fromager-1124")?.test("python-wheel-build/fromager/issues/1124"));
+    assert.ok(!upstreamPattern("tox-dev__tox-3904")?.test("tox-dev/tox/pull/39041"));
+    assert.equal(upstreamPattern("fx1"), null);
+  });
+
+  test("hidden lines leave out every line that any fixture file has, not only the file at the same path", () => {
+    const s = world(["acme__app-1", "acme__app-2"]);
+    writeFileSync(join(s.source, "fixtures", "acme__app-2", "shared_header.py"), `${HIDDEN[0]}\n`);
+    assert.deepEqual(hiddenLines(join(s.source, "graders", "acme__app-1"), join(s.source, "fixtures", "acme__app-1")), HIDDEN.map((l) => l.trim()));
+    assert.deepEqual(hiddenLines(join(s.source, "graders", "acme__app-2"), join(s.source, "fixtures", "acme__app-2")), HIDDEN.slice(1).map((l) => l.trim()));
+  });
+
+  const classes: { name: string; sc: Scenario; cfg?: Partial<Config>; want: string }[] = [
+    { name: "failing F2P tests", sc: { fix: "wrong" }, want: "fail:wrong-behavior" },
+    { name: "only failing P2P tests", sc: { fix: "breaks" }, want: "fail:broke-callers" },
+    { name: "a failed grade with an edit to an existing test file", sc: { fix: "other", shell: "echo '# x' >> tests/test_app.py" }, want: "fail:edited-tests" },
+    { name: "a failed grade with no failing test and no test edit", sc: { fix: "other" }, want: "fail:other" },
+    { name: "a run that reached --max-time", sc: { fix: "wrong", sleep: 1.2 }, cfg: { maxTimeS: 1 }, want: "fail:timeout" },
+    { name: "a deadline error from omp", sc: { fix: "wrong", lines: [assistant({ error: "Deadline exceeded" })] }, want: "fail:timeout" },
+  ];
+  for (const c of classes) {
+    test(`failure class: ${c.name} -> ${c.want}`, async () => {
+      assert.equal(reason(await trial(setup(), "none", c.sc, c.cfg)), c.want);
+    });
+  }
+
+  test("the placebo arm gets a neutral AGENTS.md of the rig frame's byte length and the none prompt", async () => {
+    const s = setup();
+    assert.equal(s.template.frameBytes, Buffer.byteLength(FRAME));
+    await trial(s, "placebo", { shell: 'cp "$PI_CODING_AGENT_DIR/AGENTS.md" ../../placebo.md; printf %s "$PROMPT" > ../../prompt.txt' }, { keep: true });
+    const cell = join(s.cfg.work, RUN, "fx1-placebo-1");
+    assert.equal(statSync(join(cell, "placebo.md")).size, s.template.frameBytes);
+    assert.equal(readFileSync(join(cell, "prompt.txt"), "utf8"), "Fix the bug in acme__app-1.\n\n\nYou can run the tests with ./run-tests [pytest args].");
+    for (const n of [1, 2, 50, 300, 1477, 5000]) assert.equal(Buffer.byteLength(placeboText(n)), n);
+    assert.doesNotMatch(PLACEBO_PARAGRAPH, /bug|test|caller|scope|verif|check|fix/i);
+  });
+
+  test("the rig arm runs in the rig home with the frame and a /skill:craft prompt", async () => {
+    const s = setup();
+    await trial(s, "rig", { shell: 'cp "$PI_CODING_AGENT_DIR/AGENTS.md" ../../frame.md; printf %s "$PROMPT" > ../../prompt.txt' }, { keep: true });
+    const cell = join(s.cfg.work, RUN, "fx1-rig-1");
+    assert.equal(readFileSync(join(cell, "frame.md"), "utf8"), FRAME);
+    assert.match(readFileSync(join(cell, "prompt.txt"), "utf8"), /^\/skill:craft Fix the bug/);
+  });
+});
+
+describe("many trials", () => {
+  test("planJobs gives every arm once per task and trial, in an order fixed by the seed", () => {
+    const arms: Arm[] = ["none", "rig", "placebo"];
+    const a = planJobs(["fx1", "fx2"], arms, 3, 11);
+    assert.deepEqual(a, planJobs(["fx1", "fx2"], arms, 3, 11));
+    assert.equal(a.length, 18);
+    for (let i = 0; i < a.length; i += 3) assert.deepEqual(a.slice(i, i + 3).map((j) => j.arm).sort(), [...arms].sort());
+    const orders = (seed: number): string => planJobs(["fx1", "fx2"], arms, 3, seed).map((j) => j.arm[0]).join("");
+    assert.ok(new Set([1, 2, 3, 4, 5].map(orders)).size > 1, "different seeds give different orders");
+  });
+
+  test("run reruns an infra-error cell once with replaces, writes parseable lines, and a second run adds nothing", async () => {
+    const s = world(["acme__app-1", "acme__app-2"]);
+    buildRegistry(s.source, s.cfg.tasksDir);
+    const env = {
+      ...process.env, RIG_EVAL_SWE_DIR: s.source, RIG_EVAL_ARTIFACTS: s.cfg.artifacts, RIG_EVAL_WORK: s.cfg.work, RIG_EVAL_SANDBOX: "0",
+      RIG_EVAL_OMP: s.cfg.omp, RIG_EVAL_RIG: s.cfg.rig,
+    };
+    const log: string[] = [];
+    const cli = (args: string[]): Promise<number> => main([...args, "--ledger", s.cfg.ledger, "--tasks-dir", s.cfg.tasksDir], env, (l) => log.push(l));
+    assert.equal(await cli(["prereg", "--run", RUN, "--unit", "rule:sample", "--arms", "none,rig,placebo", "--tasks", "fx1,fx2", "--model", MODEL, "--seed", "3"]), 0);
+    scenario(s.bin, { shell: 'case "$PWD" in */fx1-none-1/*|*/fx2-rig-*) exit 1 ;; esac' });
+    assert.equal(await cli(["run", "--run", RUN, "-P", "3"]), 0);
+    const trials = readLedger(s.cfg.ledger).filter((l): l is Trial => l.kind === "trial");
+    const got = trials.map((t) => `${t.task}-${t.arm}-${t.trial}:${reason(t)}${t.replaces ? `<${t.replaces}` : ""}`).sort();
+    assert.deepEqual(got, [
+      "fx1-none-1:infra-error", "fx1-none-2:pass<1", "fx1-placebo-1:pass", "fx1-rig-1:pass",
+      "fx2-none-1:pass", "fx2-placebo-1:pass", "fx2-rig-1:infra-error", "fx2-rig-2:infra-error<1",
+    ]);
+    assert.equal(await cli(["run", "--run", RUN, "-P", "3"]), 0);
+    assert.equal(readLedger(s.cfg.ledger).filter((l) => l.kind === "trial").length, 8);
+    assert.ok(log.includes("0 jobs"));
+  });
+
+  test("calibrate writes one calibration line per task from the none arm", async () => {
+    const s = world(["acme__app-1"]);
+    buildRegistry(s.source, s.cfg.tasksDir);
+    scenario(s.bin, { shell: 'case "$PWD" in */fx1-none-3/*) printf "FIX=wrong\\n" > app.py ;; esac' });
+    const env = { ...process.env, RIG_EVAL_SWE_DIR: s.source, RIG_EVAL_ARTIFACTS: s.cfg.artifacts, RIG_EVAL_WORK: s.cfg.work, RIG_EVAL_SANDBOX: "0", RIG_EVAL_OMP: s.cfg.omp };
+    const code = await main(["calibrate", "--run", RUN, "--tasks", "fx1", "--trials", "3", "--model", MODEL, "--ledger", s.cfg.ledger, "--tasks-dir", s.cfg.tasksDir], env, () => {});
+    assert.equal(code, 0);
+    assert.deepEqual(readLedger(s.cfg.ledger), [{ schema: 2, kind: "calibration", task: "fx1", harness: "omp", model: MODEL, effort: "default", k: 2, n: 3, status: "ok" }]);
+  });
+});
+
+describe("sandbox", () => {
+  const paths = { box: "/w/r/c/box", readable: ["/s/venvs/x"], denyRead: ["/home", "/s", "/w"], writable: ["/t", "/dev"], denyWrite: ["/s", "/w"] };
+
+  test("the profile denies the source and work roots, then allows the box and the ancestors of each allowed tree", () => {
+    const p = sandboxProfile(paths);
+    const at = (s: string): number => p.indexOf(s);
+    assert.ok(at('(deny file-read* (subpath "/home") (subpath "/s") (subpath "/w"))') >= 0);
+    assert.ok(at('(allow file-read* (subpath "/w/r/c/box") (subpath "/s/venvs/x")') > at("(deny file-read*"));
+    for (const a of ["/w/r/c", "/w/r", "/w", "/s/venvs", "/s", "/"]) assert.ok(p.includes(`(literal "${a}")`), a);
+    assert.ok(at('(deny file-write* (subpath "/s") (subpath "/w"))') > at('(allow file-write* (subpath "/w/r/c/box") (subpath "/t")'));
+    assert.ok(p.trimEnd().endsWith('(allow file-write* (subpath "/w/r/c/box"))'));
+  });
+
+  test("sandbox-exec with the profile blocks the graders and sibling trials and allows the box", { skip: spawnSync("sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0 }, () => {
+    const s = world(["acme__app-1"]);
+    const box = join(s.cfg.work, RUN, "fx1-none-1", "box");
+    const sibling = join(s.cfg.work, RUN, "fx1-rig-1");
+    mkdirSync(box, { recursive: true });
+    mkdirSync(sibling, { recursive: true });
+    writeFileSync(join(box, "mine.txt"), "mine");
+    writeFileSync(join(sibling, "theirs.txt"), "theirs");
+    const profile = join(s.root, "p.sb");
+    writeFileSync(profile, sandboxProfile({ box, readable: [], denyRead: [s.source, s.cfg.work], writable: ["/dev"], denyWrite: [s.source, s.cfg.work] }));
+    const sh = (cmd: string): number | null => spawnSync("sandbox-exec", ["-f", profile, "/bin/sh", "-c", cmd]).status;
+    assert.equal(sh(`cat ${box}/mine.txt && touch ${box}/new.txt`), 0);
+    assert.notEqual(sh(`cat ${s.source}/graders/acme__app-1/f2p.txt`), 0);
+    assert.notEqual(sh(`cat ${sibling}/theirs.txt`), 0);
+    assert.notEqual(sh(`touch ${sibling}/x`), 0);
+  });
+
+  test("a venv that reaches its Python through a symlinked install dir runs under the trial profile", { skip: spawnSync("sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0 }, () => {
+    const s = world(["acme__app-1"]);
+    const py = join(s.source, "uv", "python");
+    mkdirSync(join(py, "cpython-3.12.13", "bin"), { recursive: true });
+    writeFileSync(join(py, "cpython-3.12.13", "bin", "python3.12"), "#!/bin/sh\necho py-ok\n");
+    chmodSync(join(py, "cpython-3.12.13", "bin", "python3.12"), 0o755);
+    symlinkSync("cpython-3.12.13", join(py, "cpython-3.12"));
+    const venv = join(s.source, "venvs", "acme__app-1");
+    mkdirSync(join(venv, "bin"), { recursive: true });
+    symlinkSync(join(py, "cpython-3.12", "bin", "python3.12"), join(venv, "bin", "python"));
+    writeFileSync(join(venv, "pyvenv.cfg"), `home = ${join(py, "cpython-3.12", "bin")}\n`);
+    assert.deepEqual(pythonDirs(venv).sort(), [join(py, "cpython-3.12"), join(py, "cpython-3.12.13")]);
+    const box = join(s.cfg.work, RUN, "fx1-none-1", "box");
+    mkdirSync(box, { recursive: true });
+    const profile = join(s.root, "p.sb");
+    writeFileSync(profile, sandboxProfile(trialSandbox(s.cfg, box, venv)));
+    const run = spawnSync("sandbox-exec", ["-f", profile, join(venv, "bin", "python")], { encoding: "utf8" });
+    assert.equal(run.stdout.trim(), "py-ok", run.stderr);
+  });
+});

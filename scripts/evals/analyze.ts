@@ -88,7 +88,7 @@ function prng(seed: number): () => number {
 }
 
 /** One PRNG stream per statistic, so adding or removing one statistic never moves the interval of another. */
-function stream(seed: number, name: string): () => number {
+export function stream(seed: number, name: string): () => number {
   let h = 0x811c9dc5;
   for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
   return prng((seed ^ h) >>> 0);
