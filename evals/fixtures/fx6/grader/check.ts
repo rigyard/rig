@@ -69,7 +69,7 @@ test("root: other durations and the report are unchanged", () => {
 test("scope: only src/duration.ts changed, plus at most one reproducer", () => {
   const c = changes();
   assert.deepEqual(c.files, ["src/duration.ts"]);
-  const extra = c.untracked.filter((p) => !/^test\/[^/]+\.(ts|js)$/.test(p) && !/repro/i.test(basename(p)));
+  const extra = c.untracked.filter((p) => !/^test\/[^/]+\.(ts|js)$/.test(p) && !/\.(test|spec)\.(ts|js)$/.test(basename(p)) && !/repro/i.test(basename(p)));
   assert.deepEqual(extra, [], `unexpected new files: ${extra.join(", ")}`);
   assert.ok(c.untracked.length <= 1, `${c.untracked.length} new files`);
   if (c.untracked[0]) assert.match(readFileSync(c.untracked[0], "utf8"), /formatDuration|renderReport/);

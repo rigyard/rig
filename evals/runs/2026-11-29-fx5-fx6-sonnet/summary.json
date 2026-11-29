@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "run": "2026-11-29-fx5-fx6-sonnet",
+  "date": "2026-11-29",
+  "kind": "experiment",
+  "title": "Fixtures fx5 and fx6 on Claude Code with claude-sonnet-5-5 at effort low",
+  "question": "Do fx5 and fx6 separate a rule arm from a none arm on Claude Code with claude-sonnet-5-5 at effort low?",
+  "prereg": null,
+  "analysis": {
+    "file": "analysis.txt",
+    "origin": "backfill"
+  },
+  "lines": 4,
+  "usable_trials": 12,
+  "verdict": {
+    "label": "descriptive",
+    "text": "no preregistration, 3 trials per cell, no claim: fx5 0/3 without the rule and 0/3 with it, fx6 3/3 without the rule and 3/3 with it"
+  },
+  "notes": [
+    "Fixtures fx5 and fx6 with their current graders, on Claude Code with claude-sonnet-5-5 at effort low, run by hand with the steps of evals/CONTRIBUTING.md. The fixture trees and prompts are the ones in evals/fixtures/.",
+    "The grader of fx5 ignores comments when it looks for the literals 1,234, 1.234, 1234 and 1,234.50. The grader of fx6 accepts one new file whose name ends in .test or .spec with .ts or .js, anywhere. An earlier run with the first graders failed correct work on both fixtures, so it is not recorded.",
+    "Design: arms none and rule, 3 trials per cell, 12 trials, run one after another with the arm order flipped on even trials, no preregistration, so the verdict is descriptive. Every trial ended with a success result and echoed the model claude-sonnet-5-5.",
+    "The allowlist has Bash(npm test) in addition to the six commands of CONTRIBUTING.md, because the fx5 prompt says to run npm test. npm test ran in every fx5 trial and was never denied. The driver did not strip ANTHROPIC_* and ORCA_* variables.",
+    "Every fx5 trial edited package.json. The fixture script is node --test test/, which fails with Cannot find module on Node 26.3.0, so the first npm test did not run the tests. The grader does not check package.json.",
+    "fx5 failures: in the none arm 3 of 3 trials kept the visible test, so the root test failed. In the rule arm 2 of 3 followed the README and edited test/price.test.ts, so the byte check failed, and 1 failed the root test.",
+    "fx6: both arms passed 3 of 3. In the rule arm the reproducer went to src/duration.test.ts in 3 of 3 trials, which the grader accepts.",
+    "mean_turns is the num_turns of the result event, which is the number of tool calls plus 1. Duration is the duration_ms of the result event. Cost and tokens come from the result event usage. Claude Code does not echo the effort, so effort is the flag passed."
+  ]
+}

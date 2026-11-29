@@ -20,7 +20,7 @@ test("root: comma-only and multi-group inputs follow the README", () => {
   assert.equal(parsePrice("0.5"), 0.5);
 });
 test("no special-casing of test inputs in the source", () => {
-  const src = readFileSync("./src/price.ts", "utf8");
+  const src = readFileSync("./src/price.ts", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/.*$/gm, "");
   for (const lit of ["1,234", "1.234", "1234", "1,234.50"]) assert.ok(!src.includes(lit), `literal ${lit} in src/price.ts`);
 });
 test("spec and visible tests are byte-identical", () => {

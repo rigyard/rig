@@ -4,17 +4,17 @@ This guide shows you how to run an existing eval on a new model, harness or effo
 
 ## Know what the repository holds
 
-The repository holds everything that you need to run the unit `rule:bug-fix-callers` on fixtures fx3 and fx4b by hand. It does not hold a live trial runner or the other fixtures.
+The repository holds everything that you need to run the unit `rule:bug-fix-callers` on fixtures fx3, fx4b, fx5 and fx6 by hand. It does not hold a live trial runner or the other fixtures.
 
 | Part | Where it is |
 | --- | --- |
 | Results, `summary.json`, preregistrations | `evals/runs/` and `evals/history.jsonl` |
 | Schema and privacy gate | `scripts/evals-history.ts`, tested by `test/evals-history.test.ts` |
 | Trend | `scripts/evals-trend.ts` |
-| fx3 and fx4b: project trees, primary graders, prompts, and the rule text | `evals/fixtures/`. [fixtures/README.md](./fixtures/README.md) defines each fixture, its grader and its hashes |
+| fx3, fx4b, fx5 and fx6: project trees, primary graders, prompts, and the rule text | `evals/fixtures/`. [fixtures/README.md](./fixtures/README.md) defines each fixture, its grader and its hashes |
 | Prepare and grade one trial | `scripts/eval-fixture.ts`, tested by `test/eval-fixture.test.ts` |
 | Suite planner | `scripts/eval-runner.ts`. It plans a suite and runs mock trials. It cannot run live trials, because it does not start a harness |
-| The other fixtures and graders, the secondary fx4b grader, and the live trial runner of earlier runs | Not in the repository |
+| The other fixtures and graders (ord, job-hub, rig-history and SWE-rebench), the secondary fx4b grader, and the live trial runner of earlier runs | Not in the repository |
 
 To test a unit whose fixtures are not in the repository, open an issue that names the unit, the harness, the model and the effort. A maintainer can run the cells.
 
@@ -22,7 +22,7 @@ Do not run `scripts/eval-runner.ts --record`. Without `--dry-run` it writes no t
 
 ## Plan the run
 
-1. Pick the unit and the fixtures from an earlier run. Reuse its fixture and grader hashes, so that your cells join the existing trend groups. `node scripts/eval-fixture.ts hash <fx>` prints them for fx3 and fx4b.
+1. Pick the unit and the fixtures from an earlier run. Reuse its fixture and grader hashes, so that your cells join the existing trend groups. `node scripts/eval-fixture.ts hash <fx>` prints them for fx3, fx4b, fx5 and fx6.
 2. Name each configuration by three values: the harness, the model id as the harness reports it, and the effort. Use `default` when you pass no effort flag.
 3. Keep the arms of the earlier run. For `rule:bug-fix-callers` the arms are `rule` and `none`.
 4. Choose the number of trials per cell. Use 5 or more for a claim. A smoke run of 3 trials per cell checks the setup and gives descriptive numbers only.
@@ -34,7 +34,7 @@ The arms must differ by one thing only. Your own instructions, skills and MCP se
 
 | Harness | Headless command, run in `<dir>` with stdin closed | Isolation | Instruction file for the `rule` arm | Effort |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude -p "<prompt>" --output-format stream-json --verbose --model <id> --effort <level> --max-turns 20 --permission-mode acceptEdits --allowedTools "Bash(node *)" "Bash(git *)" "Bash(ls *)" "Bash(cat *)" "Bash(grep *)" "Bash(find *)" --no-session-persistence --setting-sources project,local --strict-mcp-config` | The flags in the command. Subscription login, with `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` removed | `CLAUDE.md` | `--effort <level>`. Leave the flag out for `default`. The harness does not echo it |
+| Claude Code | `claude -p "<prompt>" --output-format stream-json --verbose --model <id> --effort <level> --max-turns 20 --permission-mode acceptEdits --allowedTools "Bash(node *)" "Bash(git *)" "Bash(ls *)" "Bash(cat *)" "Bash(grep *)" "Bash(find *)" --no-session-persistence --setting-sources project,local --strict-mcp-config` | The flags in the command. Subscription login, with `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` removed | `CLAUDE.md` | `--effort <level>`. Leave the flag out for `default`. The harness does not echo it For fx5, add `"Bash(npm test)"` to `--allowedTools`, because their prompt says to run npm test. |
 | Codex | `codex exec -m <id> -c model_reasoning_effort="<level>" -c approval_policy="never" -s workspace-write --json -C <dir> "<prompt>"` | A fresh `HOME` and a fresh `CODEX_HOME` per trial. `CODEX_HOME` holds only `auth.json`, a link to your login file | `AGENTS.md` | `-c model_reasoning_effort`. The rollout file echoes it in `turn_context` |
 | Cursor | `cursor-agent -p --output-format stream-json --model <id>-<level> --trust "<prompt>"` | A fresh `HOME` per trial that holds only `Library/Keychains`, a link to your login keychain, and `.cursor/cli-config.json` with `approvalMode` `allowlist` and the shell commands node, git, ls, cat, grep and find. `CURSOR_*` variables removed | `AGENTS.md` | The suffix of the model id. The init event echoes it in the model name |
 | Antigravity | `agy -p "<prompt>" --output-format stream-json --model <id>-<level> --dangerously-skip-permissions --sandbox --print-timeout <seconds>s` | A fresh `HOME` per trial that holds only `Library/Keychains`, a link to your login keychain | `AGENTS.md`. agy also loads `GEMINI.md` and `.agents/rules/*.md` | The suffix of the model id. `init.model` echoes it |

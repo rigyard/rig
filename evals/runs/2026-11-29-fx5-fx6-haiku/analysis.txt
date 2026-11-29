@@ -1,0 +1,7 @@
+claude-code 2.1.332, claude-haiku-5-5, effort medium (flag passed), fixtures fx5 and fx6
+usable 12, quarantined 0, infra 0; timed out 0
+  fx5: rule 0/3 | none 0/3
+  fx6: rule 3/3 | none 3/3
+  no preregistration; verdict descriptive, no claim
+  none, pooled over fx5 and fx6: mean cost 0.0038 USD, mean turns 6.5 (num_turns)
+  rule, pooled over fx5 and fx6: mean cost 0.0060 USD, mean turns 10.8 (num_turns)

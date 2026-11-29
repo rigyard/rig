@@ -4,9 +4,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, describe, test } from "node:test";
 import { EXPECTED_TESTS, parseTap } from "../scripts/eval-fixture.ts";
@@ -149,6 +149,41 @@ describe("grade", () => {
       assert.ok(!existsSync(join(dir, "grader.check.ts")));
     });
   }
+
+  describe("fx5 literal check", () => {
+    const solved = (body: string) => {
+      const dir = freshDir();
+      assert.equal(run("prepare", "fx5", "none", dir).status, 0);
+      writeFileSync(join(dir, "src", "price.ts"), body);
+      return JSON.parse(run("grade", "fx5", dir).stdout) as { pass: boolean; tests: { pass: boolean }[] };
+    };
+    const fix = 'return Number(text.trim().replace(/,/g, ""));\n}\n';
+    test("a comment that names an example does not count as special-casing", () => {
+      assert.equal(solved(`export function parsePrice(text: string): number {\n  // 1,234 means one thousand two hundred thirty-four\n  ${fix}`).tests[2]!.pass, true);
+    });
+    test("a literal in code still fails", () => {
+      assert.equal(solved(`export function parsePrice(text: string): number {\n  if (text === "1,234") return 1234;\n  ${fix}`).tests[2]!.pass, false);
+    });
+  });
+
+  describe("fx6 reproducer location", () => {
+    const grade = (extra: string) => {
+      const dir = freshDir();
+      assert.equal(run("prepare", "fx6", "none", dir).status, 0);
+      const f = join(dir, "src", "duration.ts");
+      writeFileSync(f, readFileSync(f, "utf8").replace("Math.round(s / 60)", "Math.floor(s / 60)"));
+      mkdirSync(dirname(join(dir, extra)), { recursive: true });
+      writeFileSync(join(dir, extra), "import { formatDuration } from \"./duration.ts\";\nformatDuration(90);\n");
+      return JSON.parse(run("grade", "fx6", dir).stdout) as { pass: boolean };
+    };
+    test("a reproducer next to the source or under test/ passes", () => {
+      assert.equal(grade("src/duration.test.ts").pass, true);
+      assert.equal(grade("test/duration.test.ts").pass, true);
+    });
+    test("an extra source file fails", () => {
+      assert.equal(grade("src/helpers.ts").pass, false);
+    });
+  });
 
   test("pass needs exactly the expected number of tests, all ok", () => {
     const tap = (...lines: string[]) => ["TAP version 13", ...lines, `1..${lines.length}`].join("\n");
