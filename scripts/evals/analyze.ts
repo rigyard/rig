@@ -4,12 +4,20 @@
 
 import {
   type Audit, type Calibration, DOC_METRIC_FIELDS, type DocMetricField, type GraderCheck, graderCheckPasses, INVALID_REASONS, type InvalidReason,
-  type LedgerLine, METRIC_FIELDS, type MetricField, type ModelSpec, type Prereg, sameModel, type Trial,
+  type LedgerLine, METRIC_FIELDS, MIN_CALIBRATION_TRIALS, type MetricField, type ModelSpec, type Prereg, sameModel, type Trial,
 } from "./ledger.ts";
 
 export const RESAMPLES = 10000;
-/** Below this many informative tasks the percentile bootstrap gives too many false Helps and Hurts verdicts. */
-export const MIN_INFORMATIVE_TASKS = 15;
+/**
+ * The fewest informative tasks per trials_per_task: the smallest tested pool at which the percentile bootstrap gives
+ * false Helps and Hurts verdicts at most 8 % of the time with no true effect (Appendix C of the design).
+ */
+export const MIN_INFORMATIVE_TASKS: Readonly<Record<number, number>> = { 1: 20, 3: 20 };
+/** A trials_per_task with no measurement takes the largest measured floor. */
+export const minInformativeTasks = (trialsPerTask: number): number =>
+  MIN_INFORMATIVE_TASKS[trialsPerTask] ?? Math.max(...Object.values(MIN_INFORMATIVE_TASKS));
+/** G3 pool rule: the none-arm pass rate of the run over the informative tasks must lie in this band, ends included. */
+export const POOL_BAND = { floor: 0.2, ceiling: 0.8 } as const;
 /** Each run needs an audit of min(failed trials, MAX_AUDITS) distinct failed trials. */
 export const MAX_AUDITS = 10;
 export const COSTS_MORE_RATIO = 1.2;
@@ -24,16 +32,22 @@ export type Label =
   | `Invalid: run (${(typeof CONTAMINATION)[number] | "missing trials"})`
   | "Invalid: grader"
   | "Invalid: grader (not audited)"
-  | "Inconclusive: too few informative tasks";
+  | "Inconclusive: too few informative tasks"
+  | "Uninformative: pool ceiling"
+  | "Uninformative: pool floor";
 
 export type Interval = { mean: number; lower: number; upper: number };
-export type Comparison = Interval & { against: "none" | "placebo"; tasks: number; verdict: Verdict; tasks_needed: number | null };
+/** rig_ahead and rig_behind count the discordant tasks: rig's pass rate above, or below, the other arm's. */
+export type Comparison = Interval & {
+  against: "none" | "placebo"; tasks: number; rig_ahead: number; rig_behind: number; verdict: Verdict; tasks_needed: number | null;
+};
 export type MetricDiff = { metric: MetricField | DocMetricField; tasks: number; interval: Interval | null };
 /** The geometric mean of the per-task rig/none cost ratio. `dropped` tasks had a zero cost in one arm; NaN when all did. */
 export type CostRatio = Interval & { tasks: number; dropped: number; costs_more: boolean };
 /** pass and valid count the trials the analysis uses; invalid counts every invalid trial of the cell, replaced or not. */
 export type ArmCount = { pass: number; valid: number; invalid: number };
-export type TaskRow = { task: string; calibration: Calibration["status"] | "missing"; arms: Record<string, ArmCount> };
+/** calibration sums the passes k of n trials over every calibration line of the task and model before the prereg. */
+export type TaskRow = { task: string; calibration: { k: number; n: number } | null; arms: Record<string, ArmCount> };
 
 export type Gates = {
   /** Each list holds the problems the gate found. An empty list means the gate passed. */
@@ -41,7 +55,8 @@ export type Gates = {
   G2: string[];
   G3: string[];
   G4: string[];
-  uninformative: { task: string; status: Calibration["status"] | "missing" }[];
+  /** The tasks the G3 task rule excluded. */
+  uninformative: { task: string; status: "ceiling" | "floor" }[];
 };
 
 export type Result = {
@@ -128,12 +143,11 @@ export function compare(diffsPp: number[], against: Comparison["against"], margi
   const interval = bootstrap(diffsPp, average, seed, `primary:rig-${against}`);
   const verdict = decide(interval, marginPp);
   return {
-    against, tasks: diffsPp.length, ...interval, verdict,
+    against, tasks: diffsPp.length, rig_ahead: diffsPp.filter((d) => d > 0).length, rig_behind: diffsPp.filter((d) => d < 0).length, ...interval, verdict,
     tasks_needed: verdict === "Inconclusive" ? tasksNeeded(interval, diffsPp.length, marginPp) : null,
   };
 }
 
-const latest = <T>(items: T[], match: (item: T) => boolean): T | undefined => items.findLast(match);
 type Gate = "G1" | "G2" | "G3" | "G4";
 const GATE_ORDER: Gate[] = ["G1", "G2", "G4", "G3"];
 const trialName = (t: { arm: string; task: string; trial: number }): string => `${t.arm}/${t.task}#${t.trial}`;
@@ -182,8 +196,9 @@ export function analyze(lines: LedgerLine[], run: string, model: ModelSpec): Res
         fail("G1", "Invalid: run (missing trials)", `cell ${arm}/${task} has ${cell.length} of ${prereg.trials_per_task} valid trials`);
       }
     }
-    const calibration = latest(calibrations, (c) => c.task === task && sameModel(c, model));
-    return { task, calibration: calibration?.status ?? "missing", arms };
+    const ofTask = calibrations.filter((c) => c.task === task && sameModel(c, model));
+    const calibration = ofTask.length ? { k: ofTask.reduce((s, c) => s + c.k, 0), n: ofTask.reduce((s, c) => s + c.n, 0) } : null;
+    return { task, calibration, arms };
   });
   for (const task of prereg.tasks) {
     const ofTask = runTrials.filter((t) => t.task === task);
@@ -210,18 +225,28 @@ export function analyze(lines: LedgerLine[], run: string, model: ModelSpec): Res
   const needed = Math.min(failed.size, MAX_AUDITS);
   if (audited < needed) fail("G4", "Invalid: grader (not audited)", `${audited} of ${failed.size} failed trials audited, ${needed} needed`);
 
-  // G3 task: only tasks whose latest calibration before the prereg is ok are informative.
-  for (const row of tasks) if (row.calibration !== "ok") gates.uninformative.push({ task: row.task, status: row.calibration });
-  const informative = tasks.filter((r) => r.calibration === "ok").map((r) => r.task);
-  if (informative.length < MIN_INFORMATIVE_TASKS) {
-    fail("G3", "Inconclusive: too few informative tasks", `${informative.length} informative tasks, at least ${MIN_INFORMATIVE_TASKS} needed`);
+  // G3 task rule: a task is excluded only when its calibration before the prereg has at least MIN_CALIBRATION_TRIALS
+  // trials and every one passed (ceiling) or failed (floor). A task with fewer calibration trials, or none, stays in.
+  for (const { task, calibration: c } of tasks) {
+    if (c && c.n >= MIN_CALIBRATION_TRIALS && (c.k === 0 || c.k === c.n)) gates.uninformative.push({ task, status: c.k === 0 ? "floor" : "ceiling" });
   }
+  const rows = tasks.filter((r) => !gates.uninformative.some((u) => u.task === r.task));
+  const informative = rows.map((r) => r.task);
+  const floor = minInformativeTasks(prereg.trials_per_task);
+  if (informative.length < floor) {
+    fail("G3", "Inconclusive: too few informative tasks", `${informative.length} informative tasks, at least ${floor} needed`);
+  }
+  // G3 pool rule: the none-arm pass rate of the run, over the informative tasks, lies within POOL_BAND.
+  const none = rows.reduce((s, r) => ({ pass: s.pass + r.arms.none.pass, valid: s.valid + r.arms.none.valid }), { pass: 0, valid: 0 });
+  const poolRate = none.pass / none.valid;
+  const pool = `the none-arm pass rate ${none.pass}/${none.valid} over the informative tasks`;
+  if (poolRate < POOL_BAND.floor) fail("G3", "Uninformative: pool floor", `${pool} is below ${POOL_BAND.floor}`);
+  if (poolRate > POOL_BAND.ceiling) fail("G3", "Uninformative: pool ceiling", `${pool} is above ${POOL_BAND.ceiling}`);
 
   const base = { run, model, margin_pp: prereg.margin_pp, gates, informative, tasks, primary: null, placebo: null, secondary: [], cost: null };
   const failing = GATE_ORDER.find((gate) => gates[gate].length);
   if (failing) return { ...base, label: labels[failing] as Label, reason: `${failing}: ${gates[failing][0]}` };
 
-  const rows = tasks.filter((r) => r.calibration === "ok");
   const rate = (c: ArmCount): number => c.pass / c.valid;
   const diffs = (against: string): number[] => rows.map((r) => (rate(r.arms.rig) - rate(r.arms[against])) * 100);
   const primary = compare(diffs("none"), "none", prereg.margin_pp, prereg.seed);

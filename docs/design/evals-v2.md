@@ -42,12 +42,12 @@ A verdict is computed only when all four gates pass. Each gate is code that runs
 | --- | --- | --- |
 | G1 run | The echoed model is the requested one. No read of a grader or a sibling trial. Every infra error is rerun, and the rerun names the trial it replaces in its `replaces` field. The instruction text reached only the arms that have it | Invalid: run |
 | G2 grader | Each task ships good reference patches that must pass and bad reference patches that must fail. Runs in `npm test` | Invalid: grader. The task cannot run |
-| G3 task | The `none` arm passes 20 to 80 % of calibration trials | Uninformative: ceiling or floor |
+| G3 task | Task rule: a task with 3 or more calibration trials, summed over its lines before the prereg, is out when all pass or all fail. Pool rule: the `none` arm passes 20 to 80 % of its run trials on the kept tasks | Task rule: the task is out. Pool rule: Uninformative: pool ceiling or floor |
 | G4 failure audit | Each failed trial gets a failure class from code. A blind reviewer reads 10 failures of each run, or all of them when there are fewer, and asks "is this a correct fix?" One yes blocks the verdict. Fewer audits than this quota also block it | Invalid: grader |
 
 ## Decision rule
 
-The unit of analysis is the task, not the trial. Each task contributes its pass rate per arm. A verdict needs at least 15 informative tasks, which are tasks that passed G3. With fewer tasks the label is "Inconclusive: too few informative tasks", because the interval then gives too many false Helps and Hurts verdicts. Appendix C gives the rate. The primary number is the mean paired difference, `rig` minus `none`, with a 95 % interval from a bootstrap over tasks. The same rule compares `rig` with `placebo`.
+The unit of analysis is the task, not the trial. Each task contributes its pass rate per arm. With one trial per task, a task differs by -100, 0 or +100 points. The report counts the tasks where rig is ahead and behind. A verdict needs at least 20 informative tasks, which are tasks that G3 kept. With fewer tasks the label is "Inconclusive: too few informative tasks", because the interval then gives too many false Helps and Hurts verdicts. Appendix C gives the rates. The primary number is the mean paired difference, `rig` minus `none`, with a 95 % interval from a bootstrap over tasks. The same rule compares `rig` with `placebo`.
 
 | Verdict | Condition |
 | --- | --- |
@@ -95,23 +95,25 @@ Task ids are `fx1`, `fx2` and so on. An id is given only to a task that passed G
 | --- | --- | --- |
 | 1 | The ledger, the gates, the report generator, the omp driver for the three arms | 0 USD, 1 to 2 days |
 | 2 | Calibration of the candidate pool on omp with hy4-flash, then the task ids | about 1 USD |
-| 3 | First preregistered run on hy4-flash, 3 arms, 20 or more tasks, 3 trials each | about 2 USD |
+| 3 | First preregistered run on hy4-flash, 3 arms, many tasks (20 or more), 1 trial each | about 2 USD |
 | 4 | The same run on Haiku and Sonnet | 10 to 60 USD |
 
 ## Open questions
 
 1. Should the old history stay readable in the report, or only in the archive?
-2. Is a 20 to 80 % calibration band right for hy4-flash, or should the band be wider for a weak model?
+2. Is a 20 to 80 % pool band right for hy4-flash, or should the band be wider for a weak model?
 3. Who reviews the G4 failure sample: a person, or a second model checked against the reference patches first? The documentation judges of Appendix F never fill this role.
 
 ## Uncertainties
 
 | Assumption | Score | Probe |
 | --- | --- | --- |
-| At least 15 candidates pass G3 on hy4-flash | 5/10 | Phase 2 calibration. Fewer means a wider pool or a stronger model |
+| At least 20 candidates pass G3 on hy4-flash | 5/10 | Phase 2 calibration. Fewer means a wider pool or a stronger model |
 | A blind model reviewer judges "correct fix" as well as a person | 6/10 | It must agree with every reference patch of G2 first |
 | `/craft` loads in omp print mode | 6/10 | A canary trial before phase 3 |
-| Three trials per task are enough when the pool has 20 tasks | 6/10 | The bootstrap interval of phase 3 |
+| One trial per task over 20 or more tasks closes the interval within budget | 6/10 | The bootstrap interval of phase 3 |
+| The null rate holds for base rates outside 20 to 80 % | 7/10 | Near 10 % and 90 % it stays at most 5.7 % (Appendix C) |
+| One rerun per cell is enough at one trial per task | 6/10 | Two infra errors in one cell make the run invalid. Count them in phase 3 |
 | Jev and basal answer in the shape that the judge client reads (Appendix F) | 6/10 | One canary call per judge before phase 3. A wrong shape gives empty judge columns, not a wrong verdict |
 
 Overall confidence that the design gives an unambiguous verdict where the data allows one: 7/10.
@@ -148,9 +150,16 @@ The 2026-11-11 import validated 16 SWE-rebench instances from the 2026-01 to 202
 
 ### C. Statistics
 
-Null simulation: when rig and none share a base rate per task, the decision rule gives a false Helps or Hurts verdict in at most 8 % of 400 simulated runs at 15 and at 20 tasks. A test in `npm test` pins this rate.
+Null simulation: rig and none share a base rate per task, drawn from 20 to 80 %. Each cell is 400 simulated runs at seed 20261129. The table gives the share of runs with a false Helps or Hurts verdict.
 
-To detect a difference of 20 points from a base of 50 % with 80 % power at a two-sided 5 % level, two independent samples need about 93 trials per arm. An equivalence test with a 15 point margin and a true difference of 0 needs about 190 per arm. With clustering by task, the effective sample is close to the number of tasks when trials of one task agree. So 20 tasks with 3 trials each can show a large effect, and rarely show "no effect". A margin of 10 points would need about 430 per arm.
+| Trials per task | 20 tasks | 30 tasks | 40 tasks | 60 tasks |
+| --- | --- | --- | --- | --- |
+| 1 | 5.5 % | 5.75 % | 6.25 % | 4.25 % |
+| 3 | 6.75 % | 2.5 % | 4.25 % | 4.75 % |
+
+The floor is the smallest tested size at or under 8 %: 20 tasks at one trial and at three. The percentile bootstrap meets the limit alone, so no sign test is needed. Smaller pools sit close to the limit: 15 tasks at three trials gave 7.5 % over 2000 runs. Base rates near 10 % and 90 % gave at most 5.7 % over 1000 runs. A test in `npm test` pins the rate at the floor for one and three trials.
+
+To detect a difference of 20 points from a base of 50 % with 80 % power at a two-sided 5 % level, two independent samples need about 93 trials per arm. An equivalence test with a 15 point margin and a true difference of 0 needs about 190 per arm. With clustering by task, the effective sample is close to the number of tasks when trials of one task agree. So 20 tasks can show a large effect, and rarely show "no effect". A margin of 10 points would need about 430 per arm.
 
 ### D. Slop metrics
 

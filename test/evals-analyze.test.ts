@@ -1,17 +1,21 @@
-// The gates of evals v2 give their labels in order G1, G2, G4, G3, and the bootstrap decision rule is deterministic
-// and puts each interval in the right verdict.
+// The gates of evals v2 give their labels in order G1, G2, G4, G3, and the bootstrap decision rule is deterministic,
+// puts each interval in the right verdict, and gives few false Helps and Hurts verdicts at the task floor.
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { analyze, bootstrap, compare, CONTAMINATION, costRatio, decide, MIN_INFORMATIVE_TASKS, type Result, tasksNeeded } from "../scripts/evals/analyze.ts";
+import { analyze, bootstrap, compare, CONTAMINATION, costRatio, decide, minInformativeTasks, type Result, tasksNeeded } from "../scripts/evals/analyze.ts";
 import { type LedgerLine, parseLedger, type Trial } from "../scripts/evals/ledger.ts";
 import { audit, beforePrereg, calibration, graderCheck, jsonl, MODEL, metrics, RUN, type Spec, trial, world } from "./evals-ledger.helpers.ts";
 
 /** Round-trips through the parser, so every crafted ledger is a ledger the parser accepts. */
 const run = (lines: LedgerLine[]): Result => analyze(parseLedger(jsonl(lines)), RUN, MODEL);
-const N = MIN_INFORMATIVE_TASKS;
+const N = minInformativeTasks(3);
 const same = (n: number, passes = 2): Spec[] => Array.from({ length: n }, () => ({ none: passes, rig: passes }));
-const helps = (n = N): Spec[] => Array.from({ length: n }, () => ({ none: 0, rig: 3 }));
+/** rig passes every trial, none one of three, so the none-arm pool rate is 1/3. */
+const helps = (n = N): Spec[] => Array.from({ length: n }, () => ({ none: 1, rig: 3 }));
+/** The lines with every calibration of `task` replaced by `calibrations`, placed just before the prereg. */
+const recalibrate = (lines: LedgerLine[], task: string, ...calibrations: LedgerLine[]): LedgerLine[] =>
+  beforePrereg(lines.filter((l) => !(l.kind === "calibration" && l.task === task)), ...calibrations);
 const swap = (lines: LedgerLine[], arm: string, task: string, n: number, by: Trial): LedgerLine[] =>
   lines.map((l) => (l.kind === "trial" && l.arm === arm && l.task === task && l.trial === n ? by : l));
 const noisy: Spec[] = Array.from({ length: N }, (_, i) => [{ none: 0, rig: 2 }, { none: 2, rig: 0 }, { none: 1, rig: 2 }, { none: 2, rig: 1 }, { none: 1, rig: 1 }][i % 5]);
@@ -44,6 +48,15 @@ describe("gates", () => {
     const r = run(lines);
     assert.equal(r.label, "Helps");
     assert.deepEqual(r.tasks[1].arms.rig, { pass: 3, valid: 3, invalid: 1 });
+  });
+
+  test("G1: at 1 trial per task a rerun replaces an infra-error trial, and a missing rerun leaves the cell empty", () => {
+    const specs = Array.from({ length: N }, (_, i) => ({ none: i % 2, rig: 1 }));
+    const broken = swap(world(specs, { trials: 1 }), "rig", "fx2", 1, trial("rig", "fx2", 1, "invalid"));
+    assert.equal(run(broken).reason, "G1: cell rig/fx2 has 0 of 1 valid trials");
+    const r = run([...broken, trial("rig", "fx2", 2, "pass", { replaces: 1 })]);
+    assert.equal(r.label, "Helps");
+    assert.deepEqual(r.tasks[1].arms.rig, { pass: 1, valid: 1, invalid: 1 });
   });
 
   test("G1: a partial cell is Invalid: run (missing trials)", () => {
@@ -80,11 +93,27 @@ describe("gates", () => {
     assert.match(r.reason ?? "", /^G2: task fx3 has no grader-check/);
   });
 
-  test("G3: tasks outside the band are listed as uninformative and excluded", () => {
-    const r = run(beforePrereg(world(helps(N + 1)), calibration(`fx${N + 1}`, 10, 10, "ceiling")));
+  test("G3 task rule: 3 or more calibration trials that all pass or all fail exclude the task", () => {
+    const lines = recalibrate(recalibrate(world(helps(N + 2)), `fx${N + 1}`, calibration(`fx${N + 1}`, 10, 10, "ceiling")), `fx${N + 2}`, calibration(`fx${N + 2}`, 0, 3, "floor"));
+    const r = run(lines);
     assert.equal(r.label, "Helps");
-    assert.deepEqual(r.gates.uninformative, [{ task: `fx${N + 1}`, status: "ceiling" }]);
+    assert.deepEqual(r.gates.uninformative, [{ task: `fx${N + 1}`, status: "ceiling" }, { task: `fx${N + 2}`, status: "floor" }]);
     assert.equal(r.primary?.tasks, N);
+  });
+
+  test("G3 task rule needs at least 3 calibration trials: 2 of 2, none at all, and 9 of 10 stay in", () => {
+    const lines = recalibrate(recalibrate(world(helps(N)), "fx1", calibration("fx1", 2, 2, "screen")), "fx2", calibration("fx2", 9, 10, "ceiling"));
+    const r = run(lines.filter((l) => !(l.kind === "calibration" && l.task === "fx3")));
+    assert.deepEqual(r.gates.uninformative, []);
+    assert.equal(r.primary?.tasks, N);
+    assert.deepEqual(r.tasks.slice(0, 3).map((t) => t.calibration), [{ k: 2, n: 2 }, { k: 9, n: 10 }, null]);
+  });
+
+  test("G3 task rule sums every calibration line of the task before the prereg", () => {
+    const screens = [calibration("fx1", 2, 2, "screen"), calibration("fx1", 1, 1, "screen")];
+    assert.deepEqual(run(recalibrate(world(helps(N + 1)), "fx1", ...screens)).gates.uninformative, [{ task: "fx1", status: "ceiling" }]);
+    const later = recalibrate(world(helps(N)), "fx1", calibration("fx1", 3, 3, "ceiling"), calibration("fx1", 0, 1, "screen"));
+    assert.deepEqual(run(later).gates.uninformative, []);
   });
 
   test("G3: a calibration after the prereg does not count", () => {
@@ -94,32 +123,59 @@ describe("gates", () => {
   });
 
   test(`G3: fewer than ${N} informative tasks is Inconclusive: too few`, () => {
-    const r = run(beforePrereg(world(helps()), calibration("fx1", 0, 10, "floor")));
+    const r = run(recalibrate(world(helps()), "fx1", calibration("fx1", 0, 10, "floor")));
     assert.equal(r.label, "Inconclusive: too few informative tasks");
     assert.equal(r.reason, `G3: ${N - 1} informative tasks, at least ${N} needed`);
     assert.equal(r.primary, null);
   });
 
-  test("G3: a task with no calibration before the prereg is uninformative", () => {
-    const r = run(world(helps(N + 1)).filter((l) => !(l.kind === "calibration" && l.task === "fx1")));
-    assert.deepEqual(r.gates.uninformative, [{ task: "fx1", status: "missing" }]);
+  test("G3: the task floor depends on trials_per_task and is 20 at 1 and at 3 trials", () => {
+    assert.deepEqual([minInformativeTasks(1), minInformativeTasks(3), minInformativeTasks(10)], [20, 20, 20]);
+    const one = (n: number) => Array.from({ length: n }, (_, i) => ({ none: i % 2, rig: 1 }));
+    assert.equal(run(world(one(19), { trials: 1 })).label, "Inconclusive: too few informative tasks");
+    assert.equal(run(world(one(20), { trials: 1 })).label, "Helps");
+  });
+
+  test("G3 pool rule: a none-arm pass rate of the run below 0.2 or above 0.8 is Uninformative, both ends inclusive", () => {
+    const pool = (nonePasses: number) => Array.from({ length: 20 }, (_, i) => ({ none: i < nonePasses ? 1 : 0, rig: 1 }));
+    assert.equal(run(world(pool(3), { trials: 1 })).label, "Uninformative: pool floor");
+    assert.equal(run(world(pool(3), { trials: 1 })).reason, "G3: the none-arm pass rate 3/20 over the informative tasks is below 0.2");
+    assert.equal(run(world(pool(4), { trials: 1 })).gates.G3.length, 0);
+    assert.equal(run(world(pool(16), { trials: 1 })).gates.G3.length, 0);
+    assert.equal(run(world(pool(17), { trials: 1 })).label, "Uninformative: pool ceiling");
+    assert.equal(run(world(Array.from({ length: N }, () => ({ none: 0, rig: 3 })))).label, "Uninformative: pool floor");
+    assert.equal(run(world(Array.from({ length: N }, () => ({ none: 3, rig: 0 })))).label, "Uninformative: pool ceiling");
+  });
+
+  test("G3 pool rule counts only the informative tasks", () => {
+    const specs = [...Array.from({ length: N }, () => ({ none: 2, rig: 3 })), ...Array.from({ length: N }, () => ({ none: 3, rig: 3 }))];
+    assert.equal(run(world(specs)).label, "Uninformative: pool ceiling");
+    let lines = world(specs);
+    for (let i = N + 1; i <= 2 * N; i++) lines = recalibrate(lines, `fx${i}`, calibration(`fx${i}`, 3, 3, "ceiling"));
+    assert.equal(run(lines).label, "Helps");
+  });
+
+  test("G3: too few informative tasks outranks the pool rule", () => {
+    const r = run(world(Array.from({ length: N - 1 }, () => ({ none: 0, rig: 3 }))));
+    assert.equal(r.label, "Inconclusive: too few informative tasks");
+    assert.match(r.gates.G3[1], /below 0\.2$/);
   });
 
   test("G4: a correct verdict on a failed trial is Invalid: grader naming the trial", () => {
-    const r = run([...world(helps()), audit("fx5", "none", 2, "correct")]);
+    const r = run([...world(helps()), audit("fx7", "none", 2, "correct")]);
     assert.equal(r.label, "Invalid: grader");
-    assert.match(r.reason ?? "", /^G4: .*none\/fx5#2/);
+    assert.match(r.reason ?? "", /^G4: .*none\/fx7#2/);
   });
 
   test("G4: incorrect and unknown verdicts, and a correct verdict on a pass, do not block", () => {
-    const r = run([...world(helps()), audit("fx5", "none", 2, "incorrect"), audit("fx5", "none", 3, "unknown"), audit("fx5", "rig", 1, "correct")]);
+    const r = run([...world(helps()), audit("fx7", "none", 2, "incorrect"), audit("fx7", "none", 3, "unknown"), audit("fx7", "rig", 1, "correct")]);
     assert.equal(r.label, "Helps");
   });
 
   test("G4: a run with fewer than 10 audited failed trials is Invalid: grader (not audited)", () => {
-    const r = run(world(helps()).filter((l) => !(l.kind === "audit" && l.task === "fx1" && l.trial === 1)));
+    const r = run(world(helps()).filter((l) => !(l.kind === "audit" && l.task === "fx1" && l.trial === 2)));
     assert.equal(r.label, "Invalid: grader (not audited)");
-    assert.equal(r.reason, `G4: 9 of ${3 * N} failed trials audited, 10 needed`);
+    assert.equal(r.reason, `G4: 9 of ${2 * N} failed trials audited, 10 needed`);
   });
 
   test("G4: with fewer than 10 failed trials every one needs an audit, and audits of passes do not count", () => {
@@ -130,8 +186,8 @@ describe("gates", () => {
   });
 
   test("the first failing gate names the label: G1 before G2 before G4 before G3", () => {
-    const g4 = audit("fx5", "none", 2, "correct");
-    const withG3 = (lines: LedgerLine[]) => beforePrereg(lines, calibration("fx1", 0, 10, "floor"));
+    const g4 = audit("fx7", "none", 2, "correct");
+    const withG3 = (lines: LedgerLine[]) => recalibrate(lines, "fx1", calibration("fx1", 0, 10, "floor"));
     const noG2 = (lines: LedgerLine[]) => lines.filter((l) => !(l.kind === "grader-check" && l.task === "fx3"));
     const g1 = (lines: LedgerLine[]) => swap(lines, "rig", "fx6", 1, trial("rig", "fx6", 1, "invalid", { invalid_reason: "grader-read" }));
     assert.equal(run(g1(noG2(withG3([...world(helps()), g4])))).label, "Invalid: run (grader-read)");
@@ -143,14 +199,24 @@ describe("gates", () => {
 });
 
 describe("decision rule", () => {
-  test("all-pass rig against all-fail none is Helps at +100", () => {
+  test("rig ahead on every task is Helps, with every task discordant for rig", () => {
     const r = run(world(helps()));
-    assert.equal(r.primary?.mean, 100);
-    assert.equal(r.primary?.lower, 100);
+    assert.ok(Math.abs((r.primary?.mean ?? 0) - 200 / 3) < 1e-9);
+    assert.equal(r.primary?.lower, r.primary?.mean);
+    assert.deepEqual([r.primary?.rig_ahead, r.primary?.rig_behind], [N, 0]);
   });
 
-  test("all-fail rig against all-pass none is Hurts", () => {
-    assert.equal(run(world(Array.from({ length: N }, () => ({ none: 3, rig: 0 })))).label, "Hurts");
+  test("at 1 trial per task each task differs by -100, 0 or +100, and the comparison counts the discordant tasks", () => {
+    const specs = Array.from({ length: N }, (_, i) => [{ none: 0, rig: 1 }, { none: 1, rig: 1 }, { none: 0, rig: 1 }, { none: 1, rig: 0 }][i % 4]);
+    const r = run(world(specs, { trials: 1 }));
+    assert.equal(r.primary?.mean, ((N / 2 - N / 4) * 100) / N);
+    assert.deepEqual([r.primary?.rig_ahead, r.primary?.rig_behind], [N / 2, N / 4]);
+    const half = Array.from({ length: N }, (_, i) => ({ none: i % 2, rig: 1 }));
+    assert.equal(run(world(half, { trials: 1 })).label, "Helps");
+  });
+
+  test("rig behind on every task is Hurts", () => {
+    assert.equal(run(world(Array.from({ length: N }, () => ({ none: 2, rig: 0 })))).label, "Hurts");
   });
 
   test("identical arms over many noisy tasks is No effect", () => {
@@ -191,44 +257,45 @@ describe("decision rule", () => {
 
   test("the same ledger gives the same result, and the prereg seed moves the interval", () => {
     assert.deepEqual(run(world(noisy)), run(world(noisy)));
-    const varied = Array.from({ length: N }, (_, i) => ({ none: (i * 3) % 10, rig: (i * 7 + 1) % 10 }));
+    const varied = Array.from({ length: N }, (_, i) => ({ none: (i * 3) % 10, rig: (i * 7 + 3) % 10 }));
     assert.notDeepEqual(run(world(varied, { trials: 10, seed: 1 })).primary, run(world(varied, { trials: 10, seed: 2 })).primary);
   });
 
   test("a placebo arm gets its own comparison", () => {
-    const r = run(world(Array.from({ length: N }, () => ({ none: 0, placebo: 3, rig: 3 })), { arms: ["none", "placebo", "rig"] }));
+    const r = run(world(Array.from({ length: N }, () => ({ none: 1, placebo: 3, rig: 3 })), { arms: ["none", "placebo", "rig"] }));
     assert.equal(r.primary?.verdict, "Helps");
     assert.equal(r.placebo?.verdict, "No effect");
     assert.equal(r.placebo?.mean, 0);
   });
 
-  test("with no true effect, Helps or Hurts comes out at most 8 % of the time at 15 and 20 tasks", () => {
-    // Measured at seed 20261129: 0.065 at 15 tasks, 0.05 at 20.
-    // Null simulation with its own fixed seed: rig and none share a task base rate drawn from [0.2, 0.8], 3 trials per arm.
-    let state = 20261129;
-    const random = (): number => {
-      state = (state + 0x6d2b79f5) >>> 0;
-      let t = state;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    const passes = (p: number): number => [0, 0, 0].filter(() => random() < p).length;
-    const SIMS = 400;
-    assert.equal(MIN_INFORMATIVE_TASKS, 15);
-    for (const tasks of [MIN_INFORMATIVE_TASKS, 20]) {
+  for (const [trials, measured] of [[1, 0.055], [3, 0.0675]]) {
+    test(`with no true effect and trials_per_task ${trials}, Helps or Hurts comes out at most 8 % of the time at the task floor`, () => {
+      // Null simulation: rig and none share a task base rate drawn from [0.2, 0.8]. 400 runs at seed 20261129 give the
+      // rate in Appendix C of the design.
+      let state = 20261129;
+      const random = (): number => {
+        state = (state + 0x6d2b79f5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const passes = (p: number): number => Array.from({ length: trials }, () => random() < p).filter(Boolean).length;
+      const SIMS = 400;
+      const tasks = minInformativeTasks(trials);
       let wrong = 0;
       for (let sim = 0; sim < SIMS; sim++) {
         const diffs = Array.from({ length: tasks }, () => {
           const p = 0.2 + 0.6 * random();
-          return ((passes(p) - passes(p)) / 3) * 100;
+          return ((passes(p) - passes(p)) / trials) * 100;
         });
         const verdict = compare(diffs, "none", 15, sim + 1).verdict;
         if (verdict === "Helps" || verdict === "Hurts") wrong++;
       }
-      assert.ok(wrong / SIMS <= 0.08, `${tasks} tasks: false Helps or Hurts rate ${wrong / SIMS}`);
-    }
-  });
+      assert.equal(wrong / SIMS, measured);
+      assert.ok(wrong / SIMS <= 0.08);
+    });
+  }
 });
 
 describe("secondary metrics", () => {

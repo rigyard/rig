@@ -1,5 +1,5 @@
-// Builders for evals v2 ledgers. Each world passes G1, G2 and G4 unless a test changes it, and G3 too with 15 or more
-// tasks.
+// Builders for evals v2 ledgers. Each world passes G1, G2 and G4 unless a test changes it, and G3 too with 20 or more
+// tasks and a none-arm pass rate between 20 and 80 %.
 
 import type { Audit, Calibration, GraderCheck, LedgerLine, ModelSpec, Prereg, Trial, TrialMetrics } from "../scripts/evals/ledger.ts";
 import { METRIC_FIELDS } from "../scripts/evals/ledger.ts";

@@ -5,13 +5,13 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { MIN_INFORMATIVE_TASKS } from "../scripts/evals/analyze.ts";
+import { minInformativeTasks } from "../scripts/evals/analyze.ts";
 import { parseLedger, type Trial } from "../scripts/evals/ledger.ts";
 import { main, renderReport } from "../scripts/evals/report.ts";
 import { audit, jsonl, metrics, prereg, world } from "./evals-ledger.helpers.ts";
 
-const N = MIN_INFORMATIVE_TASKS;
-const helps = Array.from({ length: N }, () => ({ none: 0, placebo: 1, rig: 3 }));
+const N = minInformativeTasks(3);
+const helps = Array.from({ length: N }, () => ({ none: 1, placebo: 1, rig: 3 }));
 const ledger = (): string =>
   jsonl([...world(helps, { arms: ["none", "placebo", "rig"] }), prereg({ run: "2026-11-29-other", tasks: ["fx1"] }), { ...audit("fx1", "none", 1, "unknown"), reviewer: "second" }]);
 
@@ -21,15 +21,15 @@ describe("report", () => {
   test("has one table row per run and model, with the label from the analysis", () => {
     const rows = report.split("\n").filter((l) => l.startsWith("| 2026-"));
     assert.equal(rows.length, 2);
-    assert.match(rows[0], new RegExp(`^\\| 2026-11-29-sample \\| omp/tencent/hy4-flash@default \\| Helps \\| ${N} \\| \\+100\\.0 \\[\\+100\\.0, \\+100\\.0\\] \\| G1 ok, G2 ok, G4 ok, G3 ok \\| 1\\.00 `));
+    assert.match(rows[0], new RegExp(`^\\| 2026-11-29-sample \\| omp/tencent/hy4-flash@default \\| Helps \\| ${N} \\| \\+66\\.7 \\[\\+66\\.7, \\+66\\.7\\] \\| G1 ok, G2 ok, G4 ok, G3 ok \\| 1\\.00 `));
     assert.match(rows[1], /^\| 2026-11-29-other \| .* \| Invalid: run \(missing trials\) \| 1 \| - \| G1 fail, G2 ok, G4 ok, G3 fail/);
   });
 
   test("has a lettered appendix per row with per-task tables and secondary metrics", () => {
     assert.match(report, /^### A\. 2026-11-29-sample, omp\/tencent\/hy4-flash@default$/m);
     assert.match(report, /^### B\. 2026-11-29-other, /m);
-    assert.match(report, /^\| fx1 \| ok \| 0\/3 \(0\) \| 1\/3 \(0\) \| 3\/3 \(0\) \| \+100\.0 \|$/m);
-    assert.match(report, new RegExp(`^\\| rig - placebo \\| ${N} \\| \\+66\\.7 \\[\\+66\\.7, \\+66\\.7\\] \\| Helps \\| - \\|$`, "m"));
+    assert.match(report, /^\| fx1 \| 5\/10 \| 1\/3 \(0\) \| 1\/3 \(0\) \| 3\/3 \(0\) \| \+66\.7 \|$/m);
+    assert.match(report, new RegExp(`^\\| rig - placebo \\| ${N} \\| \\+66\\.7 \\[\\+66\\.7, \\+66\\.7\\] \\| ${N} / 0 \\| Helps \\| - \\|$`, "m"));
     assert.match(report, new RegExp(`^\\| lines_added \\| ${N} \\| 0\\.000 \\[0\\.000, 0\\.000\\] \\|$`, "m"));
     assert.match(report, /^- G1: cell none\/fx1 has 0 of 3 valid trials$/m);
   });

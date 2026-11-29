@@ -96,6 +96,14 @@ describe("ledger parser", () => {
     assert.doesNotThrow(() => parseLedger(jsonl([calibration("fx1", 2, 10, "ok"), calibration("fx2", 8, 10, "ok")])));
     rejects([calibration("fx1", 1, 10, "ok")], /status must be floor/);
   });
+
+  test("calibration status is screen below 3 trials and follows the band from 3 trials on", () => {
+    assert.doesNotThrow(() => parseLedger(jsonl([calibration("fx1", 2, 2, "screen"), calibration("fx2", 0, 1, "screen"), calibration("fx3", 1, 3, "ok")])));
+    rejects([calibration("fx1", 2, 2, "ceiling")], /status must be screen/);
+    rejects([calibration("fx1", 1, 2, "ok")], /status must be screen/);
+    rejects([calibration("fx1", 3, 3, "screen")], /status must be ceiling/);
+    rejects([calibration("fx1", 0, 3, "screen")], /status must be floor/);
+  });
 });
 
 describe("appendLedgerLine", () => {

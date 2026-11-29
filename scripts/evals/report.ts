@@ -62,17 +62,20 @@ function appendix(r: Result, id: string, lines: LedgerLine[]): string[] {
   const excluded = r.gates.uninformative.map((u) => `- G3 excluded ${u.task}: ${u.status}`);
   if (problems.length || excluded.length) out.push(...problems, ...excluded, "");
   const arms = Object.keys(r.tasks[0]?.arms ?? {});
-  out.push(row(["Task", "Calibration", ...arms.map((a) => `${a} pass/valid (invalid)`), "rig - none, pp"]), row(["---", "---", ...arms.map(() => "---"), "---"]));
+  out.push(row(["Task", "Calibration k/n", ...arms.map((a) => `${a} pass/valid (invalid)`), "rig - none, pp"]), row(["---", "---", ...arms.map(() => "---"), "---"]));
   for (const t of r.tasks) {
     const rate = (arm: string): number => t.arms[arm].pass / t.arms[arm].valid;
     const diff = t.arms.rig.valid && t.arms.none.valid ? num((rate("rig") - rate("none")) * 100, 1, true) : "-";
-    out.push(row([t.task, t.calibration, ...arms.map((a) => `${t.arms[a].pass}/${t.arms[a].valid} (${t.arms[a].invalid})`), diff]));
+    out.push(row([t.task, t.calibration ? `${t.calibration.k}/${t.calibration.n}` : "-", ...arms.map((a) => `${t.arms[a].pass}/${t.arms[a].valid} (${t.arms[a].invalid})`), diff]));
   }
   out.push("");
   const comparisons = [r.primary, r.placebo].filter((c): c is Comparison => c !== null);
   if (comparisons.length) {
-    out.push(row(["Comparison", "Tasks", "Mean, pp [95 % CI]", "Verdict", "Tasks to close"]), row(["---", "---", "---", "---", "---"]));
-    for (const c of comparisons) out.push(row([`rig - ${c.against}`, c.tasks, pp(c), c.verdict, c.tasks_needed ?? "-"]));
+    out.push(
+      row(["Comparison", "Tasks", "Mean, pp [95 % CI]", "Discordant: rig ahead / behind", "Verdict", "Tasks to close"]),
+      row(["---", "---", "---", "---", "---", "---"]),
+    );
+    for (const c of comparisons) out.push(row([`rig - ${c.against}`, c.tasks, pp(c), `${c.rig_ahead} / ${c.rig_behind}`, c.verdict, c.tasks_needed ?? "-"]));
     out.push("");
   }
   if (r.secondary.length) {

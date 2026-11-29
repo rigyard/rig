@@ -82,7 +82,8 @@ export type Calibration = {
   effort: string;
   k: number;
   n: number;
-  status: "ok" | "ceiling" | "floor";
+  /** screen: fewer than 3 trials, which never exclude a task. */
+  status: "ok" | "ceiling" | "floor" | "screen";
 };
 
 export type Audit = {
@@ -273,7 +274,7 @@ const CALIBRATION: Record<keyof Calibration, Check> = {
   effort: match(WORD),
   k: int(0),
   n: int(1),
-  status: oneOf(["ok", "ceiling", "floor"]),
+  status: oneOf(["ok", "ceiling", "floor", "screen"]),
 };
 const AUDIT: Record<keyof Audit, Check> = {
   schema: (v) => v === 2,
@@ -296,8 +297,12 @@ const GRADER_CHECK: Record<keyof GraderCheck, Check> = {
   bad_total: int(1),
 };
 
-/** The G3 status that k passes of n calibration trials earn: ok iff 0.2 <= k/n <= 0.8. */
+/** Fewer calibration trials than this never exclude a task (G3). */
+export const MIN_CALIBRATION_TRIALS = 3;
+
+/** The status that k passes of n calibration trials earn: screen when n < 3, else ok iff 0.2 <= k/n <= 0.8. */
 export function calibrationStatus(k: number, n: number): Calibration["status"] {
+  if (n < MIN_CALIBRATION_TRIALS) return "screen";
   const rate = k / n;
   return rate < 0.2 ? "floor" : rate > 0.8 ? "ceiling" : "ok";
 }
