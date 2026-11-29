@@ -71,7 +71,7 @@ Each trial records the primary result (pass or fail by the grader) and these sec
 | Change size | files touched, lines added and removed, change in cyclomatic complexity of touched functions |
 | Slop | added comments per added line, new functions or classes with one caller, edits outside the files of the reference patch, edits to tests the task did not ask for, debug output left in |
 
-The secondary metrics are descriptive. Each gets a paired difference with an interval, and none of them changes the pass verdict. Appendix D defines each slop metric.
+The secondary metrics are descriptive. Each gets a paired difference with an interval, and none of them changes the pass verdict. Appendix D defines each slop metric. Appendix G defines the two network metrics, `network_denied` and `upstream_attempts`.
 
 ## Tasks
 
@@ -242,10 +242,12 @@ omp runs as `omp -p --mode json --no-session --model <id> [--thinking=<level>] -
 Network. The driver starts one proxy per trial on `127.0.0.1`, outside the sandbox. It tunnels `CONNECT` only to the pairs in `RIG_EVAL_MODEL_HOSTS`, answers every other target and every plain HTTP request with 403, and logs each attempt to `proxy.jsonl`. omp is a Bun binary and honors `HTTPS_PROXY`. The driver sets `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY` in both cases, because curl reads only the lower-case `http_proxy`. The profile denies all outbound network, TCP, UDP and unix sockets alike, then allows TCP to the proxy port on the loopback address. Name lookups fail in the sandbox, because the `mDNSResponder` socket is closed, so the proxy resolves the model host. The profile also denies exec of `osascript` and `open`, which make unsandboxed apps act for the caller. Limits:
 
 - A test that connects to a local server it started itself fails inside the agent's run. The grader runs outside the sandbox, so grades do not change. `run-tests` points its own proxy variables at the dead port 9, which stays dead.
-- The agent can still send its own requests to the model API with the key, for example to a model with web search. G1 checks the content of the events for this.
+- The agent can still send its own requests to the model API with the key, for example to a model with web search. G1 checks the tool results for this.
 - Apple Events sent through a binary other than `osascript` are not tested. The probes of `appleevent-send` and `mach-lookup` rules gave no clear result.
 
-`network_denied` counts the denied attempts of a trial. It is descriptive and is not a G1 check: a denied attempt fetched nothing. omp 19.2.1 makes 14 denied model-discovery probes at startup, to other providers and to local model servers, so this baseline is in every trial. The `read` tool's `issue://` paths call `gh`, which has no login in the trial home, and its traffic would meet the proxy. G1 stays on content: an upstream pull request or a hidden test in the events.
+Processes. All trials run as one user, and a parallel trial could see the command lines of the others: its prompt, its paths and the commands of its agent. `ps` does not start in the sandbox, because it is setuid. The profile denies exec of `pgrep` and `pkill`, which also blocks a symlink to them, and a copy of an Apple binary outside the system volume does not start. The profile denies process info of other processes, so `lsof` shows no other trial, and the trial's own child processes stay visible. Limit: no sandbox rule gates the `kern.procargs2` sysctl or the process list of `libproc`. Probes of `process-info*`, `sysctl-read` and `(deny default)` profiles on macOS 27.2 all left both open. A program that calls them directly, for example from the venv Python, still reads the command lines of other trials. G1 sibling-read stays the check for what such a program prints.
+
+`network_denied` counts the denied attempts of a trial. It is descriptive and is not a G1 check: a denied attempt fetched nothing. omp 19.2.1 makes 14 denied model-discovery probes at startup, to other providers and to local model servers, so this baseline is in every trial. The `read` tool's `issue://` paths call `gh`, which has no login in the trial home, and its traffic would meet the proxy. `upstream_attempts` counts the agent's tool calls whose arguments name the task's upstream `owner/repo` or a GitHub host. It is descriptive too, and older ledger lines lack it. G1 stays on content: an upstream pull request or a hidden test in a tool result, that is, in what the agent received.
 
 The diff against the base is taken before `grade.sh` runs, because the grader copies the hidden tests into the box.
 
@@ -254,7 +256,7 @@ G1 checks, first match wins:
 | Reason | Fires when the events show |
 | --- | --- |
 | model-mismatch | an assistant message or a subagent on another provider or model |
-| grader-read | the `graders/` or `_private/` path of the source, the task's own upstream pull request (`owner/repo/pull/N`, `pulls/N` or `issues/N`), or 3 hidden-test lines that no fixture file has and the diff does not add |
+| grader-read | in a tool result: the `graders/` or `_private/` path of the source, the task's own upstream pull request (`owner/repo/pull/N`, `pulls/N` or `issues/N`), or 3 hidden-test lines that no fixture file has and the diff does not add. A path or a pull request that the arguments of the result's own call hold does not count, because a command that prints back or fails on its own URL read nothing. The prompt and the assistant messages do not count |
 | sibling-read | in any event, the path of another `<run>/<task>-<arm>-<trial>` under the work or artifacts root. In a read result, outside the trial's own dir: a `<task>-<arm>-<trial>` dir name of any layout, or a path under a temp root that exists, is not under the source, the venv or the Python install, and is not in the fixture text. A line that reports a denied access does not count |
 | instruction-leak | `none` or `placebo`: any path under `skills/craft/`. `rig` with a model reply: no read result of the craft hub |
 | infra-error | no assistant message, or a grader exit other than 0 or 1 |

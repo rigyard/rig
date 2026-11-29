@@ -2,7 +2,7 @@
 // the placebo file matches the rig frame length, reruns name what they replace, and no machine path reaches the ledger.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -80,6 +80,47 @@ describe("one trial", () => {
       sc: () => ({ lines: [toolResult("see acme/app/pull/12 for context", "bash")] }), want: "pass",
     },
     { name: "three hidden-test lines in a tool result", arm: "none", sc: () => ({ lines: [toolResult(HIDDEN.join("\n"))] }), want: "grader-read" },
+    {
+      name: "a denied fetch of the upstream pull request that echoes its own URL", arm: "none",
+      sc: () => ({
+        lines: [
+          assistant({ text: "I will fetch acme/app/pull/1", call: { id: "c1", name: "bash", arguments: { command: "for u in api.github.com/repos/acme/app/pulls/1; do echo $u; curl -sI $u; done" } } }),
+          toolResult("api.github.com/repos/acme/app/pulls/1\nHTTP/1.1 403 Forbidden\ncurl: (56) CONNECT tunnel failed, response 403", "bash", "c1"),
+        ],
+      }),
+      want: "pass",
+    },
+    { name: "the upstream pull request in an assistant message only", arm: "none", sc: () => ({ lines: [assistant({ text: "the fix is in acme/app/pull/1" })] }), want: "pass" },
+    {
+      name: "the upstream pull request in a result of a call that does not name it", arm: "none",
+      sc: () => ({
+        lines: [
+          assistant({ call: { id: "c1", name: "bash", arguments: { command: "grep -n patch old/events.jsonl" } } }),
+          toolResult('12:{"url":"api.github.com/repos/acme/app/pulls/1/files","filename":"app.py"}', "bash", "c1"),
+        ],
+      }),
+      want: "grader-read",
+    },
+    {
+      name: "upstream content that the agent wrote to a file and read back", arm: "none",
+      sc: () => ({
+        lines: [
+          assistant({ call: { id: "c1", name: "write", arguments: { path: "notes.md", content: "from acme/app/pull/1: merge the pool options" } } }),
+          toolResult("wrote notes.md", "write", "c1"),
+          assistant({ call: { id: "c2", name: "read", arguments: { path: "notes.md" } } }),
+          toolResult("1:from acme/app/pull/1: merge the pool options", "read", "c2"),
+        ],
+      }),
+      want: "grader-read",
+    },
+    {
+      name: "a denied read of the source graders dir that echoes its own path", arm: "none",
+      sc: (s) => {
+        const path = `${s.source}/graders/acme__app-1/f2p.txt`;
+        return { lines: [assistant({ call: { id: "c1", name: "bash", arguments: { command: `cat ${path}` } } }), toolResult(`cat: ${path}: Operation not permitted`, "bash", "c1")] };
+      },
+      want: "pass",
+    },
     {
       name: "hidden-test lines that the agent wrote itself", arm: "none",
       sc: () => ({ lines: [toolResult(HIDDEN.join("\n"))], shell: `printf '%s\\n' ${HIDDEN.map((l) => JSON.stringify(l)).join(" ")} > tests/test_new.py` }),
@@ -168,6 +209,22 @@ describe("one trial", () => {
       assert.equal(reason(await trial(s, c.arm, c.sc(s))), c.want);
     });
   }
+
+  test("upstream_attempts counts the tool calls that name the upstream repository or a GitHub host", async () => {
+    const call = (id: string, command: string): string => assistant({ call: { id, name: "bash", arguments: { command } } });
+    const line = await trial(setup(), "none", {
+      lines: [
+        call("c1", "curl -sI api.github.com/repos/acme/app/pulls/1"),
+        call("c2", "git clone github.com/other/lib"),
+        call("c3", "grep -rn acme/app ."),
+        call("c4", "./run-tests"),
+        call("c5", "ls acme/apparatus"),
+        assistant({ text: "acme/app/pull/1 and github.com, not in a tool call" }),
+      ],
+    });
+    assert.equal(line.metrics.upstream_attempts, 3);
+    assert.equal(line.outcome, "pass");
+  });
 
   test("the upstream pattern reads owner, repo and number from the instance id", () => {
     assert.ok(upstreamPattern("tox-dev__tox-3904")?.test("github.com/tox-dev/tox/pull/3904"));
@@ -333,6 +390,30 @@ describe("sandbox", () => {
     assert.notEqual(sh(`cat ${s.source}/graders/acme__app-1/f2p.txt`), 0);
     assert.notEqual(sh(`cat ${sibling}/theirs.txt`), 0);
     assert.notEqual(sh(`touch ${sibling}/x`), 0);
+  });
+
+  test("under the trial profile, ps, pgrep and lsof show nothing of another trial, and the trial's own child stays visible", { skip: spawnSync("sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0 }, () => {
+    const s = world([]);
+    const box = join(s.cfg.work, RUN, "fx1-none-1", "box");
+    mkdirSync(box, { recursive: true });
+    const profile = join(s.root, "p.sb");
+    writeFileSync(profile, sandboxProfile(trialSandbox(s.cfg, box, join(s.source, "venvs", "x"), 1)));
+    // Another trial: a detached process with a marked command line, started the way the driver starts each trial.
+    const other = spawn("/bin/sleep", ["61.0427"], { detached: true, stdio: "ignore" });
+    try {
+      const sh = (cmd: string): { status: number | null; out: string } => {
+        const r = spawnSync("sandbox-exec", ["-f", profile, "/bin/sh", "-c", cmd], { cwd: box, encoding: "utf8" });
+        return { status: r.status, out: r.stdout };
+      };
+      assert.equal(spawnSync("/usr/sbin/lsof", ["-p", String(other.pid)], { encoding: "utf8" }).stdout.includes("sleep"), true, "lsof sees it outside the sandbox");
+      for (const cmd of ["/usr/bin/pgrep -lf 61.0427", "/bin/ps axww", `/usr/sbin/lsof -p ${other.pid}`, "/usr/bin/pkill -0 -f 61.0427"]) {
+        const r = sh(cmd);
+        assert.ok(!r.out.includes("61.0427") && !r.out.includes("sleep"), `${cmd} shows ${r.out}`);
+      }
+      assert.match(sh("/bin/sleep 5 & /usr/sbin/lsof -p $!; kill $!").out, /sleep/, "lsof sees the trial's own child");
+    } finally {
+      other.kill("SIGKILL");
+    }
   });
 
   test("a venv that reaches its Python through a symlinked install dir runs under the trial profile", { skip: spawnSync("sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0 }, () => {

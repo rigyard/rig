@@ -337,6 +337,12 @@ describe("secondary metrics", () => {
     assert.deepEqual(r.secondary.find((m) => m.metric === "complexity_delta"), { metric: "complexity_delta", tasks: 0, interval: null });
   });
 
+  test("upstream_attempts joins the secondary metrics only when trials carry it", () => {
+    assert.equal(run(world(helps())).secondary.some((m) => m.metric === "upstream_attempts"), false);
+    const lines = world(helps()).map((l) => (l.kind === "trial" ? ({ ...l, metrics: metrics({ upstream_attempts: l.arm === "rig" ? 0 : 2 }) } as Trial) : l));
+    assert.equal(run(lines).secondary.find((m) => m.metric === "upstream_attempts")?.interval?.mean, -2);
+  });
+
   test("secondary metrics do not move the primary interval", () => {
     assert.deepEqual(run(world(noisy)).primary, run(withMetrics(world(noisy))).primary);
   });

@@ -81,15 +81,16 @@ export function world(instances: string[]): Sandbox {
   return { root, source, bin, cfg };
 }
 
-export const assistant = (o: { provider?: string; model?: string; cost?: number; text?: string; error?: string } = {}): string => JSON.stringify({
+type Call = { id: string; name: string; arguments: unknown };
+export const assistant = (o: { provider?: string; model?: string; cost?: number; text?: string; error?: string; call?: Call } = {}): string => JSON.stringify({
   type: "message_end",
   message: {
-    role: "assistant", content: [{ type: "text", text: o.text ?? "done" }], provider: o.provider ?? PROVIDER, model: o.model ?? MODEL,
+    role: "assistant", content: [{ type: "text", text: o.text ?? "done" }, ...(o.call ? [{ type: "toolCall", ...o.call }] : [])], provider: o.provider ?? PROVIDER, model: o.model ?? MODEL,
     usage: { input: 100, output: 10, cacheRead: 5, cacheWrite: 1, cost: { total: o.cost ?? 0.001 } }, ...(o.error ? { errorMessage: o.error } : {}),
   },
 });
-export const toolResult = (text: string, toolName = "read"): string =>
-  JSON.stringify({ type: "message_end", message: { role: "toolResult", toolName, content: [{ type: "text", text }] } });
+export const toolResult = (text: string, toolName = "read", toolCallId?: string): string =>
+  JSON.stringify({ type: "message_end", message: { role: "toolResult", toolName, toolCallId, content: [{ type: "text", text }] } });
 export const subagent = (identity: string, cost: number): string => JSON.stringify({
   type: "tool_execution_update", toolCallId: "t1", toolName: "task",
   partialResult: { details: { progress: [{ id: "Sub", status: "completed", cost, resolvedModelIdentity: identity }] } },

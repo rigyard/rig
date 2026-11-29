@@ -4,7 +4,8 @@
 
 import {
   type Audit, type Calibration, DOC_METRIC_FIELDS, type DocMetricField, type GraderCheck, graderCheckPasses, INVALID_REASONS, type InvalidReason,
-  type LedgerLine, METRIC_FIELDS, MIN_CALIBRATION_TRIALS, type MetricField, type ModelSpec, type Prereg, sameModel, type Trial,
+  type LedgerLine, METRIC_FIELDS, MIN_CALIBRATION_TRIALS, type MetricField, type ModelSpec, OPTIONAL_METRIC_FIELDS, type OptionalMetricField, type Prereg,
+  sameModel, type Trial,
 } from "./ledger.ts";
 
 export const RESAMPLES = 10000;
@@ -41,7 +42,7 @@ export type Interval = { mean: number; lower: number; upper: number };
 export type Comparison = Interval & {
   against: "none" | "placebo"; tasks: number; rig_ahead: number; rig_behind: number; verdict: Verdict; tasks_needed: number | null;
 };
-export type MetricDiff = { metric: MetricField | DocMetricField; tasks: number; interval: Interval | null };
+export type MetricDiff = { metric: MetricField | OptionalMetricField | DocMetricField; tasks: number; interval: Interval | null };
 /** The geometric mean of the per-task rig/none cost ratio. `dropped` tasks had a zero cost in one arm; NaN when all did. */
 export type CostRatio = Interval & { tasks: number; dropped: number; costs_more: boolean };
 /** pass and valid count the trials the analysis uses; invalid counts every invalid trial of the cell, replaced or not. */
@@ -253,19 +254,20 @@ export function analyze(lines: LedgerLine[], run: string, model: ModelSpec): Res
   const placebo = prereg.arms.includes("placebo") ? compare(diffs("placebo"), "placebo", prereg.margin_pp, prereg.seed) : null;
 
   const valid = used.filter((t) => t.outcome !== "invalid" && informative.includes(t.task));
-  const armMean = (task: string, arm: string, metric: MetricField | DocMetricField): number | null => {
+  const armMean = (task: string, arm: string, metric: MetricDiff["metric"]): number | null => {
     const values = valid.filter((t) => t.task === task && t.arm === arm).map((t) => t.metrics[metric]).filter((v): v is number => typeof v === "number");
     return values.length ? average(values) : null;
   };
-  const pairs = (metric: MetricField | DocMetricField): [number, number][] =>
+  const pairs = (metric: MetricDiff["metric"]): [number, number][] =>
     informative.flatMap((task) => {
       const rig = armMean(task, "rig", metric);
       const none = armMean(task, "none", metric);
       return rig === null || none === null ? [] : [[rig, none] as [number, number]];
     });
-  // Doc metrics join the secondary metrics only when a trial of the run carries them. Judge scores never join.
+  // Optional and doc metrics join the secondary metrics only when a trial of the run carries them. Judge scores never join.
+  const optional = OPTIONAL_METRIC_FIELDS.filter((f) => valid.some((t) => f in t.metrics));
   const docFields = valid.some((t) => "words" in t.metrics) ? DOC_METRIC_FIELDS : [];
-  const secondary = [...METRIC_FIELDS, ...docFields].map((metric): MetricDiff => {
+  const secondary = [...METRIC_FIELDS, ...optional, ...docFields].map((metric): MetricDiff => {
     const diffs = pairs(metric).map(([rig, none]) => rig - none);
     return { metric, tasks: diffs.length, interval: diffs.length ? bootstrap(diffs, average, prereg.seed, `metric:${metric}`) : null };
   });

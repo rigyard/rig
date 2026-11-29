@@ -14,13 +14,16 @@ export const METRIC_FIELDS = [
   "lines_removed", "complexity_delta", "comment_density", "one_caller_defs", "out_of_scope_files", "test_edits", "debug_lines", "network_denied",
 ] as const;
 export type MetricField = (typeof METRIC_FIELDS)[number];
+/** Metrics that later trials carry and earlier ledger lines lack. A line parses with or without them. */
+export const OPTIONAL_METRIC_FIELDS = ["upstream_attempts"] as const;
+export type OptionalMetricField = (typeof OPTIONAL_METRIC_FIELDS)[number];
 /** The metrics of doc-grade.ts. A trial carries all of them, or none when its task type is not documentation. */
 export const DOC_METRIC_FIELDS = [
   "facts_found", "facts_total", "wrong_facts", "words", "words_per_fact", "mean_sentence_words", "long_sentences", "slop_hits",
 ] as const;
 export type DocMetricField = (typeof DOC_METRIC_FIELDS)[number];
 /** null means the harness or the metric code could not measure the value. */
-export type TrialMetrics = Record<MetricField, number | null> & Partial<Record<DocMetricField, number | null>>;
+export type TrialMetrics = Record<MetricField, number | null> & Partial<Record<OptionalMetricField | DocMetricField, number | null>>;
 
 export const INVALID_REASONS = ["model-mismatch", "grader-read", "sibling-read", "infra-error", "instruction-leak"] as const;
 export type InvalidReason = (typeof INVALID_REASONS)[number];
@@ -204,6 +207,7 @@ const METRIC_CHECKS: Record<MetricField, Check> = {
   debug_lines: count,
   network_denied: count,
 };
+const OPTIONAL_METRIC_CHECKS: Record<OptionalMetricField, Check> = { upstream_attempts: count };
 const DOC_METRIC_CHECKS: Record<DocMetricField, Check> = {
   facts_found: int(0),
   facts_total: int(1),
@@ -215,7 +219,7 @@ const DOC_METRIC_CHECKS: Record<DocMetricField, Check> = {
   slop_hits: count,
 };
 const checkMetrics: Check = (v) => {
-  if (checkFields(v, { ...METRIC_CHECKS, ...DOC_METRIC_CHECKS }, new Set(DOC_METRIC_FIELDS)).length) return false;
+  if (checkFields(v, { ...METRIC_CHECKS, ...OPTIONAL_METRIC_CHECKS, ...DOC_METRIC_CHECKS }, new Set([...OPTIONAL_METRIC_FIELDS, ...DOC_METRIC_FIELDS])).length) return false;
   const present = DOC_METRIC_FIELDS.filter((f) => f in (v as object)).length;
   if (present === 0) return true;
   const m = v as Record<DocMetricField, number>;

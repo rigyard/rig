@@ -23,6 +23,11 @@ describe("ledger parser", () => {
     assert.equal((lines[0] as Prereg).margin_pp, 15);
   });
 
+  test("accepts a trial with or without upstream_attempts", () => {
+    const lines = parseLedger(jsonl([prereg(), trial("rig", "fx1", 1, "pass"), trial("none", "fx1", 1, "pass", { metrics: metrics({ upstream_attempts: 2 }) })]));
+    assert.deepEqual(lines.map((l) => (l.kind === "trial" ? l.metrics.upstream_attempts : "-")), ["-", undefined, 2]);
+  });
+
   test("rejects invalid JSON", () => assert.throws(() => parseLedger("{\n"), /ledger line 1: not valid JSON/));
 
   test("names the line number of the first bad line", () => rejects([...valid, { kind: "trial" }], /^Error: ledger line 7: /));
@@ -40,6 +45,7 @@ describe("ledger parser", () => {
     ["a pass with invalid_reason", [prereg(), trial("rig", "fx1", 1, "pass", { invalid_reason: "infra-error" })], /invalid_reason/],
     ["an unknown failure class", [prereg(), trial("rig", "fx1", 1, "fail", { failure_class: "flaky" })], /bad value for failure_class/],
     ["a missing metric", [prereg(), trial("rig", "fx1", 1, "pass", { metrics: omit(trial("rig", "fx1", 1, "pass").metrics, "turns") })], /bad value for metrics/],
+    ["a negative upstream_attempts", [prereg(), trial("rig", "fx1", 1, "pass", { metrics: metrics({ upstream_attempts: -1 }) })], /bad value for metrics/],
     ["a negative token count", [prereg(), trial("rig", "fx1", 1, "pass", { metrics: { ...trial("rig", "fx1", 1, "pass").metrics, input_tokens: -1 } })], /bad value for metrics/],
     ["a trial before its prereg", [trial("rig", "fx1", 1, "pass")], /no earlier prereg/],
     ["a trial of an arm outside the prereg", [prereg(), trial("placebo", "fx1", 1, "pass")], /arm placebo is not in the prereg/],

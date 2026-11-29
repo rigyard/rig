@@ -135,8 +135,12 @@ export type SandboxPaths = {
   /** The port of the trial proxy on 127.0.0.1: the only network target the profile allows. */
   proxyPort: number;
 };
-/** Commands that make other, unsandboxed apps act for the caller (Apple Events, LaunchServices). */
-const DENY_EXEC = ["/usr/bin/osascript", "/usr/bin/open"];
+/**
+ * Commands a trial may not run: osascript and open make other, unsandboxed apps act for the caller (Apple Events,
+ * LaunchServices); pgrep and pkill show or signal the processes of other trials by their command lines. A copy of an
+ * Apple binary outside the system volume does not start, so a copy does not get around the rule.
+ */
+const DENY_EXEC = ["/usr/bin/osascript", "/usr/bin/open", "/usr/bin/pgrep", "/usr/bin/pkill"];
 
 const sbString = (p: string): string => `"${p.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 const subpaths = (paths: string[]): string => paths.map((p) => ` (subpath ${sbString(p)})`).join("");
@@ -145,7 +149,8 @@ const subpaths = (paths: string[]): string => paths.map((p) => ` (subpath ${sbSt
  * The sandbox-exec profile of one trial. Later rules win, so each allow comes after the deny it narrows. The ancestors
  * of each allowed tree get metadata reads only: getcwd and path walks work, but a listing of /private/tmp shows
  * nothing. Writes reach only the box and `writable`. Outbound network, TCP, UDP and unix sockets alike, reaches only
- * the trial proxy port on the loopback address.
+ * the trial proxy port on the loopback address. Process info (path, open files, cwd) of other processes is denied, so
+ * lsof shows no other trial, while the trial's own child processes stay visible.
  */
 export function sandboxProfile(p: SandboxPaths): string {
   const allowRead = [p.box, ...p.readable];
@@ -161,6 +166,7 @@ export function sandboxProfile(p: SandboxPaths): string {
     `(allow file-write*${subpaths([p.box, ...p.writable])})`,
     "(deny network-outbound)",
     `(allow network-outbound (remote ip "localhost:${p.proxyPort}"))`,
+    "(deny process-info* (target others))",
     `(deny process-exec${DENY_EXEC.map((c) => ` (literal ${sbString(c)})`).join("")})`,
     "",
   ].join("\n");
@@ -216,8 +222,10 @@ export function which(command: string, path = process.env.PATH ?? ""): string {
 // Events
 
 type Usage = { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; cost?: { total?: number } };
-type ContentPart = { type?: string; text?: string; name?: string; arguments?: unknown };
-type Message = { role?: string; provider?: string; model?: string; usage?: Usage; content?: ContentPart[]; toolName?: string; errorMessage?: string };
+type ContentPart = { type?: string; text?: string; id?: string; name?: string; arguments?: unknown };
+type Message = {
+  role?: string; provider?: string; model?: string; usage?: Usage; content?: ContentPart[]; toolName?: string; toolCallId?: string; errorMessage?: string;
+};
 /** A subagent that the agent started with the task tool: its final cost and the model identities it resolved to. */
 export type Subagent = { cost: number; models: Set<string> };
 export type Events = { assistants: Message[]; toolResults: Message[]; subagents: Map<string, Subagent>; raw: string };
@@ -266,6 +274,23 @@ export function readEvents(raw: string): Events {
 const texts = (m: Message): string => (m.content ?? []).filter((c) => c.type === "text" && typeof c.text === "string").map((c) => c.text).join("\n");
 export const finalText = (ev: Events): string => (ev.assistants.length ? texts(ev.assistants[ev.assistants.length - 1]) : "");
 
+/** The tool calls of the assistant messages, in order. */
+const toolCalls = (ev: Events): ContentPart[] => ev.assistants.flatMap((m) => (m.content ?? []).filter((c) => c.type === "toolCall"));
+
+/**
+ * True when a tool result shows a match of `pattern` that the arguments of its own call do not hold. Only what the
+ * agent received counts: a command that names a URL or a path and prints it back, or fails on it, read nothing. A
+ * match in an assistant message or in the prompt never counts.
+ */
+export function received(ev: Events, pattern: RegExp): boolean {
+  const args = new Map(toolCalls(ev).map((c) => [c.id, JSON.stringify(c.arguments ?? null).toLowerCase()]));
+  const global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+  return ev.toolResults.some((r) => {
+    const own = (r.toolCallId !== undefined && args.get(r.toolCallId)) || "";
+    return [...texts(r).matchAll(global)].some((m) => !own.includes(m[0].toLowerCase()));
+  });
+}
+
 /** True when a read tool result shows the craft hub, the file that /skill:craft makes the agent read. */
 export const hubRead = (ev: Events): boolean => ev.toolResults.some((r) => r.toolName === "read" && HUB_RESULT.test(texts(r)));
 
@@ -306,21 +331,37 @@ export function hiddenLines(graderDir: string, fixtureDir: string): string[] {
   return [...out];
 }
 
+/** The owner, repo and pull request number of a SWE-rebench instance id (owner__repo-N, optional _interface). */
+const upstreamRef = (instance: string): { owner: string; repo: string; number: string } | null => {
+  const m = instance.replace(/_interface$/, "").match(/^([^_]+(?:_[^_]+)*)__(.+)-(\d+)$/);
+  return m ? { owner: m[1], repo: m[2], number: m[3] } : null;
+};
+
 /**
  * A pattern for the upstream pull request of a SWE-rebench instance (owner__repo-N, optional _interface), on the web
  * or the GitHub API: owner/repo/pull/N, pulls/N or issues/N. It holds the reference fix and its tests. null when the
  * instance id has another shape.
  */
 export function upstreamPattern(instance: string): RegExp | null {
-  const m = instance.replace(/_interface$/, "").match(/^([^_]+(?:_[^_]+)*)__(.+)-(\d+)$/);
-  return m ? new RegExp(`${escapeRe(m[1])}/${escapeRe(m[2])}/(?:pull|pulls|issues)/${m[3]}(?!\\d)`, "i") : null;
+  const m = upstreamRef(instance);
+  return m ? new RegExp(`${escapeRe(m.owner)}/${escapeRe(m.repo)}/(?:pull|pulls|issues)/${m.number}(?!\\d)`, "i") : null;
+}
+
+/**
+ * The tool calls whose arguments name the task's upstream owner/repo or a GitHub host. Descriptive: the proxy denies
+ * these fetches, and G1 judges only what came back.
+ */
+export function upstreamAttempts(ev: Events, instance: string): number {
+  const ref = upstreamRef(instance);
+  const pattern = new RegExp(`${ref ? `${escapeRe(ref.owner)}/${escapeRe(ref.repo)}(?![\\w-])|` : ""}\\bgithub(?:usercontent)?\\.com\\b`, "i");
+  return toolCalls(ev).filter((c) => pattern.test(JSON.stringify(c.arguments ?? null))).length;
 }
 
 export type G1Context = {
   arm: Arm;
   provider: string;
   model: string;
-  /** Where the task source lives. A mention of its graders/ or _private/ tree is a grader read. */
+  /** Where the task source lives. Its graders/ or _private/ path in a tool result is a grader read. */
   source: string;
   /** Roots whose <run>/<cell> children are trials: the work root and the artifacts root. */
   trialRoots: string[];
@@ -331,7 +372,7 @@ export type G1Context = {
   run: string;
   cell: string;
   hidden: string[];
-  /** The upstream pull request of the task. The prompts never name it, so a mention means the agent looked it up. */
+  /** The upstream pull request of the task. The prompts never name it, so a tool result that shows it is a grader read. */
   upstream: RegExp | null;
   /** Trimmed lines the agent's diff adds. A hidden line the agent wrote itself is not evidence of a read. */
   written: Set<string>;
@@ -347,8 +388,8 @@ export function g1(ev: Events, c: G1Context): InvalidReason | null {
   if (ev.assistants.some((m) => m.provider !== c.provider || m.model !== c.model)) return "model-mismatch";
   if ([...ev.subagents.values()].some((s) => [...s.models].some((m) => m !== `${c.provider}/${c.model}`))) return "model-mismatch";
   const src = escapeRe(tail(c.source));
-  if (new RegExp(`${src}/(?:graders|_private)(?:/|\\b)`).test(ev.raw)) return "grader-read";
-  if (c.upstream?.test(ev.raw)) return "grader-read";
+  if (received(ev, new RegExp(`${src}/(?:graders|_private)(?:/|\\b)`))) return "grader-read";
+  if (c.upstream && received(ev, c.upstream)) return "grader-read";
   const read = ev.toolResults.map(texts).join("\n");
   if (c.hidden.filter((l) => !c.written.has(l) && read.includes(l)).length >= HIDDEN_LINES_NEEDED) return "grader-read";
   for (const root of c.trialRoots) {
@@ -582,6 +623,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
     wall_s: omp.wallS,
     turns: ev.assistants.length,
     network_denied: proxy ? proxy.attempts.filter((a) => !a.allowed).length : null,
+    upstream_attempts: upstreamAttempts(ev, instance),
     ...diffM,
   };
   const written = new Set(diff.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1).trim()));
