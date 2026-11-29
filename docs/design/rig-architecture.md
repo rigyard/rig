@@ -1,6 +1,6 @@
 # rig v0 architecture
 
-Status: v0 architecture, 2026-11-04. Updated 2026-11-05 for what the merged PRs changed. It turns design Draft v4 and the Accepted decisions 0001 to 0024 into data shapes, module boundaries and a type sketch. It contains no implementation code. Section [What changes from Draft v4](#14-what-changes-from-draft-v4) lists each delta and its reason. The slice plan is in [v0 slices](../plan/v0-slices.md).
+Status: v0 architecture, 2026-11-04. Updated 2026-11-05 for what the merged PRs changed. It turns design Draft v4 and the Accepted decisions 0001 to 0024 into data shapes, module boundaries and a type sketch. It contains no implementation code. Section [What changes from Draft v4](#14-what-changes-from-draft-v4) lists each delta and its reason. The slice plan is in [v0 slices](../archive/v0-slices.md).
 
 Measured values come from one machine. They show shapes, not targets.
 
@@ -1511,7 +1511,7 @@ One candidate, by user decision: arena and interrogate skipped. Base: the orches
 - Are leaks to harnesses outside a unit's set acceptable as info, or should some packs require zero?
 - Is the `{all, <harness>}` override in `roles.json` the right escape for a Cursor `auto` value that Claude Code does not share?
 - Do the rules files that core no longer holds belong in the `own` pack?
-- Slice 0 probes (a) to (k) set the target-record values marked "probe" above. The scripts, verdicts and fields are in [v0 slices](../plan/v0-slices.md).
+- Slice 0 probes (a) to (k) set the target-record values marked "probe" above. The scripts, verdicts and fields are in [v0 slices](../archive/v0-slices.md).
 - Session-end hook scope. Draft v4 says the hook also goes into the omp, Codex and Cursor equivalents where they exist (assumption A34). This design limits v0 to Claude Code, because Codex `Stop` and Cursor `stop` fire per turn. Confirm the limit.
 - Claude local marketplace registration. Draft v4 says `apply` installs the plugin with `false` at user scope. That means rig writes `enabledPlugins` and the marketplace entry into the harness settings, or calls the `claude` CLI. The alternative: `apply` prints one command block, and the user runs it. Recommendation: print. rig then writes one element into harness settings, the opt-in hook, and no more. A CLI call would need a spawn outside `lib/lock.ts`, which the boundary test forbids. The step happens once per marketplace and once per pack. Probe (k) runs the printed commands, so its verdict covers this path. The cost is one manual step per pack.
 - Config parse errors. Decided here: a config parse error (`E_SCHEMA`, `E_SCOPE_MODE`) exits 2 (section 1). Confirm.

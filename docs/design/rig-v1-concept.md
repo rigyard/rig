@@ -341,7 +341,7 @@ A unit leaves the stack only through a reviewed `disable` in a pull request, nev
 
 The v0 `/craft` was the provider entry command. Phase 1 removes it. The v1 `/craft` is the mode skill, and phase 2 adds it.
 
-The program plan for phases 1 to 3 is [docs/plan/v1-first-seed-prs.md](../plan/v1-first-seed-prs.md).
+The program plan for phases 1 to 3 is [docs/archive/v1-first-seed-prs.md](../archive/v1-first-seed-prs.md).
 
 ## Trade-off register
 

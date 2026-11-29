@@ -1,8 +1,6 @@
 # rig v0 delivery plan: six vertical slices
 
-Status: plan, 2026-11-04. Not started. It cuts v0 into slices 0 to 5. The architecture lives in [rig-architecture.md](../design/rig-architecture.md). Command, flag, file, field and error names come from the v0 design decisions that it writes up. Names that those decisions do not define carry the mark `(proposed)`.
-
-Status (2026-11-27): delivered.
+Status: plan of 2026-11-04, delivered (2026-11-27). It cuts v0 into slices 0 to 5. The architecture lives in [rig-architecture.md](../design/rig-architecture.md). Command, flag, file, field and error names come from the v0 design decisions that it writes up. Names that those decisions do not define carry the mark `(proposed)`.
 
 ## Why this order
 

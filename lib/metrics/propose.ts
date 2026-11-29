@@ -9,7 +9,7 @@ import { encode } from "../world.ts";
 
 const RIG_FILE = "rig.json";
 const ROLES_FILE = "models/roles.json";
-// First values with no measurement behind them (docs/plan/v0-prs.md: the first owner that measures records a median).
+// First values with no measurement behind them (docs/archive/v0-prs.md: the first owner that measures records a median).
 /** Sessions with an escalated repeat dispatch of one role before the role gets one effort rung more. */
 const ESCALATED_SESSIONS = 2;
 /** Mean hook output bytes per session above which the report names the hook. */
