@@ -1,4 +1,4 @@
-// The network isolation of an evals v2 trial: the allowlist proxy, the sandbox network rules, and the omp tool list.
+// The network isolation of an evals trial: the allowlist proxy, the sandbox network rules, and the omp tool list.
 // Every target is a stub on 127.0.0.1, so nothing here reaches the network.
 
 import assert from "node:assert/strict";

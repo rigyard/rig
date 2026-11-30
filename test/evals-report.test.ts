@@ -1,4 +1,4 @@
-// The evals v2 report comes from the ledger alone, and the same ledger always renders the same bytes.
+// The evals report comes from the ledger alone, and the same ledger always renders the same bytes.
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";

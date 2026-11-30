@@ -1,4 +1,4 @@
-// scripts/evals/judge.ts — the optional decision-model judges of a documentation trial (docs/design/evals-v2.md,
+// scripts/evals/judge.ts — the optional decision-model judges of a documentation trial (docs/design/evals.md,
 // appendix F). Their scores are descriptive columns. analyze.ts never reads them, so they never change a verdict.
 //
 // Both backends speak the decisions contract: POST JSON {model?, state, questions: {key: {type, instructions,

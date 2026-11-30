@@ -292,7 +292,7 @@ The same runner then tested two public claims, each preregistered with 8 trials 
 
 #### Findings from the first runs of rig's install
 
-Four findings from the eval runs of 2026-11-11 and 2026-11-12. Each run's `summary.json` held the numbers and the limits. Evals v2 removed the run folders on 2026-11-29. Git history keeps them, and [evals/v1-findings.md](../../evals/v1-findings.md) keeps what v2 reuses.
+Four findings from the eval runs of 2026-11-11 and 2026-11-12. Each run's `summary.json` held the numbers and the limits. The old evals removed the run folders on 2026-11-29. Git history keeps them.
 
 **One clause of the frame on Opus.** The frame is the one file that the model always reads. `2026-11-12-opus-frame-ablation` removed one clause from it: "and the smallest change that meets it" (`rules/rig-frame.md:5`). The earlier run `2026-11-11-rig-default-vs-vanilla` had shown Opus with rig at 1 of 6 on fx4b against 5 of 6 without it.
 

@@ -1,4 +1,4 @@
-// scripts/evals/analyze.ts — the gates and the decision rule of docs/design/evals-v2.md for one run and one model.
+// scripts/evals/analyze.ts — the gates and the decision rule of docs/design/evals.md for one run and one model.
 // Every gate is computed. The label is the first failing gate in the order G1, G2, G4, G3, so an invalid label always
 // outranks Inconclusive; with all four passing it is the verdict of the primary comparison, rig minus none.
 

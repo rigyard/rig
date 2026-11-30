@@ -1,5 +1,5 @@
 // scripts/evals/ledger.ts — the schema, the parser and the guards of evals/ledger.jsonl and evals/tasks/<fx>/task.json.
-// docs/design/evals-v2.md is the spec. The parser checks the shape of each line and the links between lines. Gate
+// docs/design/evals.md is the spec. The parser checks the shape of each line and the links between lines. Gate
 // judgments (G1 to G4) live in analyze.ts, because a ledger line that the parser rejects can never be repaired.
 
 import { spawnSync } from "node:child_process";

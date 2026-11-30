@@ -28,6 +28,6 @@ npm ci --ignore-scripts && npm run typecheck
 
 - `packs/core/` is sealed in `rig.lock.json`. If you change any file under `packs/core/`, update the seal with `rig pin check core` and `rig pin set core`.
 - `test/docs.test.ts` checks every relative link and every fenced `rig` command in `README.md`, `docs/README.md`, `docs/harnesses.md`, and `docs/guide/*.md` against `rig --help`.
-- To run an eval, follow [the evals v2 design](./docs/design/evals-v2.md), Appendix G.
+- To run an eval, follow [the evals design](./docs/design/evals.md), Appendix G.
 - `test/evals-ledger.test.ts` requires `evals/ledger.jsonl` to stay append-only across git history and rejects a ledger line that names a private host or a local path. `test/evals-no-urls.test.ts` rejects an http or https URL in `evals/` and `scripts/evals/`.
 - Keep the repository generic. Do not commit personal file paths, account names, or private setup details. Put personal packs and overrides in your local overlay under `~/.config/rig`.
