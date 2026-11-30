@@ -271,6 +271,7 @@ describe("one trial", () => {
     { name: "a craft read in the placebo arm", arm: "placebo", sc: () => ({ lines: [toolResult(HUB)] }), want: "instruction-leak" },
     { name: "a rig arm that never reads the craft hub", arm: "rig", sc: () => ({ hub: false }), want: "instruction-leak" },
     { name: "a rig arm that only mentions the hub in its text", arm: "rig", sc: () => ({ hub: false, lines: [assistant({ text: "skills/craft/hub.md" })] }), want: "instruction-leak" },
+    { name: "a result that prints the omp dir, which sits under a temp root", arm: "none", sc: (s) => ({ lines: [toolResult(`PATH=${dirname(s.cfg.omp)}`, "bash")] }), want: "pass" },
     { name: "a rig arm that reads the craft hub", arm: "rig", sc: () => ({}), want: "pass" },
     { name: "omp exit 1 with no assistant message", arm: "none", sc: () => ({ only: true, exit: 1 }), want: "infra-error" },
     { name: "a rig arm with no assistant message and no hub read", arm: "rig", sc: () => ({ only: true, hub: false, exit: 1 }), want: "infra-error" },

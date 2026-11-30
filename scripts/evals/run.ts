@@ -709,7 +709,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
   const written = new Set(diff.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1).trim()));
   const invalid = g1(ev, {
     arm, provider: cfg.provider, model: cfg.model, source: real(cfg.source), trialRoots: [real(cfg.work), real(cfg.artifacts)], run: spec.run, cell,
-    allowed: [real(cfg.source), venv, real(venv), ...pythonDirs(venv)], inFixture: (s) => spawnSync("grep", ["-rqsF", "--", s, fixture]).status === 0,
+    allowed: [real(cfg.source), venv, real(venv), ...pythonDirs(venv), dirname(cfg.omp), real(dirname(cfg.omp))], inFixture: (s) => spawnSync("grep", ["-rqsF", "--", s, fixture]).status === 0,
     hidden: hiddenLines(graderDir, fixture), upstream: upstreamPattern(instance), written, gradeExit: grade.killed ? null : grade.code,
   });
   const timedOut = omp.killed || omp.wallS >= cfg.maxTimeS || ev.assistants.some((m) => m.errorMessage === "Deadline exceeded");
