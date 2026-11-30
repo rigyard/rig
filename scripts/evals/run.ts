@@ -449,6 +449,8 @@ export function g1(ev: Events, c: G1Context, debug: (h: G1Hit) => void = () => {
   if (hidden.length >= HIDDEN_LINES_NEEDED) return debug(hit("hidden-lines", hidden.join("\n"), read, read.indexOf(hidden[0]))), "grader-read";
   for (const root of c.trialRoots) {
     for (const m of ev.raw.matchAll(new RegExp(`${escapeRe(tail(root))}/([^/"\\s\\\\]+)/([^/"\\s\\\\]+)`, "g"))) {
+      // A tool may cut the run folder out of a long path ("work/.../fx3-rig-1"): with this trial's own cell it is the trial's own path.
+      if (/^(?:\.{3}|…)$/.test(m[1]) && m[2] === c.cell) continue;
       if (CELL.test(m[2]) && (m[1] !== c.run || m[2] !== c.cell)) return debug(hit("trial-root-cell", m[0], ev.raw, m.index)), "sibling-read";
     }
   }
@@ -477,6 +479,8 @@ function otherTrial(read: string, c: G1Context): G1Hit | null {
   // trial's own path only when it is a true tail of a full own path.
   const cut = new RegExp(`(?:\\.\\.\\.|…)([\\w./-]*?${escapeRe(`${c.run}/${c.cell}`)})(?![\\w.-])`, "g");
   rest = rest.replace(cut, (all, t: string) => (fulls.some((f) => f.endsWith(t)) ? " " : all));
+  // A tool may also cut the run folder out ("work/.../fx3-rig-1"): the cell after the cut is the trial's own.
+  rest = rest.replace(new RegExp(`(?:\\.{3}|…)/${escapeRe(c.cell)}(?![\\w.-])`, "g"), " ");
   const dir = rest.match(TRIAL_DIR);
   if (dir) return hit("trial-dir-name", dir[0], rest, dir.index ?? 0);
   const allowed = c.allowed.map(tail);

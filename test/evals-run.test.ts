@@ -307,6 +307,17 @@ describe("one trial", () => {
     assert.equal(verdict, null);
   });
 
+  test("G1 accepts a long own path that a tool cut to <root>/.../<cell>, and still flags a cut path of another cell", () => {
+    const root = "/tmp/rig-eval-cutpath/work";
+    const ctx = (cell: string) => ({
+      arm: "none" as const, provider: PROVIDER, model: MODEL, source: "/src", trialRoots: [root], allowed: [], inFixture: () => false, run: RUN, cell,
+      hidden: [], upstream: upstreamPattern("acme__app-1"), written: new Set<string>(), gradeExit: 0,
+    });
+    const ev = readEvents([assistant(), toolResult(`cannot write ${root}/.../fx1-none-1/box.`, "bash")].join("\n"));
+    assert.equal(g1(ev, ctx("fx1-none-1")), null);
+    assert.equal(g1(ev, ctx("fx2-none-1")), "sibling-read");
+  });
+
   test("the G1 debug callback names the rule that fired and the text it matched", () => {
     const ev = readEvents([assistant(), toolResult("cat old/notes: see acme/app/pull/1 for the merged options", "bash")].join("\n"));
     const hits: G1Hit[] = [];
