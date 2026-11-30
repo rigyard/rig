@@ -80,6 +80,8 @@ describe("proxy", () => {
 
 describe("omp command", () => {
   test("a trial runs omp with only the local tools and no MCP, extensions, LSP or web tools", () => {
+    assert.deepEqual(ompArgs({ model: "hungerg-free", provider: "opencode-go", maxTimeS: 600 }, "p").slice(4, 6), ["--model", "opencode-go/hungerg-free"]);
+    assert.deepEqual(ompArgs({ model: MODEL, provider: "openrouter", maxTimeS: 600 }, "p").slice(4, 6), ["--model", MODEL]);
     const args = ompArgs({ model: MODEL, maxTimeS: 600 }, "fix it");
     assert.ok(args.includes("--no-tools") && args.includes("--no-lsp") && args.includes("--offline"));
     const tools = args.find((a) => a.startsWith("--tools="))?.slice("--tools=".length).split(",");

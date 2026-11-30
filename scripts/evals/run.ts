@@ -10,7 +10,7 @@
 // - RIG_EVAL_OMP, RIG_EVAL_RIG: the omp and rig commands, default omp and rig on PATH.
 // - RIG_EVAL_SANDBOX=0: run without sandbox-exec and without the network proxy. Only for tests and for hosts without sandbox-exec.
 // - RIG_EVAL_MODEL_HOSTS: the host:port pairs of the model API, comma separated. The only network targets of a trial.
-// - OPENROUTER_API_KEY: passed to omp, never written anywhere.
+// - OPENROUTER_API_KEY, OPENCODE_API_KEY: passed to omp when set, never written anywhere.
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -587,8 +587,8 @@ export function buildTemplate(cfg: Pick<Config, "rig">, dir: string): Template {
 }
 
 /** The omp command line of a trial, without the sandbox-exec prefix. */
-export const ompArgs = (cfg: Pick<Config, "model" | "thinking" | "maxTimeS">, prompt: string): string[] => [
-  "-p", "--mode", "json", "--no-session", "--model", cfg.model, ...(cfg.thinking ? [`--thinking=${cfg.thinking}`] : []), "--max-time", String(cfg.maxTimeS),
+export const ompArgs = (cfg: Pick<Config, "model" | "thinking" | "maxTimeS"> & { provider?: string }, prompt: string): string[] => [
+  "-p", "--mode", "json", "--no-session", "--model", cfg.provider && cfg.provider !== "openrouter" ? `${cfg.provider}/${cfg.model}` : cfg.model, ...(cfg.thinking ? [`--thinking=${cfg.thinking}`] : []), "--max-time", String(cfg.maxTimeS),
   "--no-tools", `--tools=${OMP_TOOLS.join(",")}`, "--no-lsp", "--offline", prompt,
 ];
 
@@ -646,7 +646,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
 
   const prompt = armPrompt(arm, readFileSync(join(cfg.source, task.prompt_file), "utf8"), join(box, "home", ".agents/skills/craft"));
   const env: NodeJS.ProcessEnv = { PATH: [dirname(cfg.omp), "/usr/bin", "/bin"].join(delimiter), HOME: join(box, "home"), TMPDIR: join(box, "tmp"), PI_CODING_AGENT_DIR: agentDir };
-  if (process.env.OPENROUTER_API_KEY) env.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+  for (const key of ["OPENROUTER_API_KEY", "OPENCODE_API_KEY"]) if (process.env[key]) env[key] = process.env[key];
   let cmd = cfg.omp;
   let args = ompArgs(cfg, prompt);
   // One proxy per trial, so its log and the network_denied count belong to this trial alone.
