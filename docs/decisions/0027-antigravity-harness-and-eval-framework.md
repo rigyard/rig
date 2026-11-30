@@ -1,6 +1,6 @@
 # 0027. Antigravity harness support and automated evaluation framework
 
-- Status: Accepted. On 2026-11-29 [evals](../design/evals.md) replaced the evaluation framework part. The suite files, `scripts/eval-runner.ts`, `evals/runs/` and `evals/history.jsonl` were removed.
+- Status: Accepted. The evaluation framework part was removed from main on 2026-11-30: the suite files, `scripts/eval-runner.ts`, `evals/runs/` and `evals/history.jsonl` are gone, and so is the evals code that replaced them. The latest evals live on the `evals` branch.
 - Date: 2026-11-19
 
 ## Context

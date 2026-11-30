@@ -1,6 +1,0 @@
-extends: existence
-message: "Em dash: rewrite as two sentences or use a comma."
-level: warning
-nonword: true
-tokens:
-  - '—'
