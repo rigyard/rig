@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { appendLedgerLine, type InvalidReason, type Prereg, readLedger, type Trial } from "../scripts/evals/ledger.ts";
 import {
-  type Arm, buildTemplate, type Config, g1, type G1Hit, hiddenLines, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, readEvents, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
+  type Arm, buildTemplate, type Config, g1, type G1Hit, hiddenLines, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, readEvents, removeTree, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
 } from "../scripts/evals/run.ts";
 import { buildRegistry } from "../scripts/evals/tasks.ts";
 import { assistant, FRAME, HIDDEN, HUB, MODEL, PROVIDER, scenario, type Scenario, subagent, toolResult, world } from "./evals-run.helpers.ts";
@@ -523,5 +523,21 @@ describe("sandbox", () => {
     writeFileSync(profile, sandboxProfile(trialSandbox(s.cfg, box, venv, 1)));
     const run = spawnSync("sandbox-exec", ["-f", profile, join(venv, "bin", "python")], { encoding: "utf8" });
     assert.equal(run.stdout.trim(), "py-ok", run.stderr);
+  });
+});
+
+describe("removeTree", () => {
+  test("removes a tree that holds read-only folders", () => {
+    const root = mkdtempSync(join(tmpdir(), "rig-rm-"));
+    const deep = join(root, "a", "b");
+    mkdirSync(deep, { recursive: true });
+    writeFileSync(join(deep, "f"), "x");
+    chmodSync(deep, 0o555);
+    chmodSync(join(root, "a"), 0o555);
+    removeTree(root);
+    assert.equal(existsSync(root), false);
+  });
+  test("accepts a folder that does not exist", () => {
+    removeTree(join(tmpdir(), "rig-rm-missing-folder"));
   });
 });
