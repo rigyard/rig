@@ -2,6 +2,9 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import { parseLedger } from "../scripts/evals/ledger.ts";
 import { diffMetrics, isTestFile, parseDiff } from "../scripts/evals/metrics.ts";
@@ -183,6 +186,16 @@ new file mode 100644
 describe("complexity delta", () => {
   test("is null when python3 is missing", () => {
     assert.equal(diffMetrics(PY_DIFF, fix(["src/calc.py"]), base, "python3-that-does-not-exist").complexity_delta, null);
+  });
+
+  test("is null, and returns, when the script hangs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "rig-hang-"));
+    const fake = join(dir, "python3");
+    writeFileSync(fake, "#!/bin/sh\nsleep 30\n", { mode: 0o755 });
+    const t0 = Date.now();
+    assert.equal(diffMetrics(PY_DIFF, fix(["src/calc.py"]), base, fake, 300).complexity_delta, null);
+    assert.ok(Date.now() - t0 < 5000);
+    rmSync(dir, { recursive: true, force: true });
   });
 
   test("counts the branches of the touched functions only", { skip: !hasPython && "python3 is missing" }, () => {

@@ -27,6 +27,8 @@ export type DiffMetrics = Pick<TrialMetrics, DiffMetricField>;
 type Hunk = { oldStart: number; oldCount: number; lines: string[] };
 export type FileDiff = { oldPath: string | null; newPath: string | null; hunks: Hunk[] };
 
+/** The longest the complexity script may run. spawnSync blocks the whole driver, so a hung script would stall every trial of a run. */
+const COMPLEXITY_TIMEOUT_MS = 60_000;
 const COMPLEXITY_SCRIPT = fileURLToPath(new URL("complexity.py", import.meta.url));
 const stripPrefix = (p: string): string | null => (p === "/dev/null" ? null : p.replace(/^[ab]\//, ""));
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -168,7 +170,7 @@ const escape = (s: string): string => s.replace(/[$]/g, "\\$");
  * The diff metrics of one trial of `task`. `base` returns the base content of a path the diff touches; it is called
  * only for files that exist before the change and must return the text. `python` is the interpreter for complexity.py.
  */
-export function diffMetrics(diff: string, task: Pick<Task, "gold_files" | "type">, base: (path: string) => string, python = "python3"): DiffMetrics {
+export function diffMetrics(diff: string, task: Pick<Task, "gold_files" | "type">, base: (path: string) => string, python = "python3", timeoutMs = COMPLEXITY_TIMEOUT_MS): DiffMetrics {
   const files = parseDiff(diff);
   let added = 0;
   let removed = 0;
@@ -217,7 +219,7 @@ export function diffMetrics(diff: string, task: Pick<Task, "gold_files" | "type"
     files_changed: files.length,
     lines_added: added,
     lines_removed: removed,
-    complexity_delta: pyFiles.length ? complexityDelta(pyFiles, python) : null,
+    complexity_delta: pyFiles.length ? complexityDelta(pyFiles, python, timeoutMs) : null,
     comment_density: codeAdded ? comments / codeAdded : null,
     one_caller_defs: oneCaller,
     out_of_scope_files: files.filter((f) => !isTestFile(pathOf(f)) && !task.gold_files.includes(pathOf(f))).length,
@@ -226,8 +228,8 @@ export function diffMetrics(diff: string, task: Pick<Task, "gold_files" | "type"
   };
 }
 
-function complexityDelta(files: unknown[], python: string): number | null {
-  const run = spawnSync(python, ["-I", COMPLEXITY_SCRIPT], { input: JSON.stringify({ files }), encoding: "utf8" });
+function complexityDelta(files: unknown[], python: string, timeoutMs: number): number | null {
+  const run = spawnSync(python, ["-I", COMPLEXITY_SCRIPT], { input: JSON.stringify({ files }), encoding: "utf8", timeout: timeoutMs, killSignal: "SIGKILL" });
   if (run.error || run.status !== 0) return null;
   const delta = (JSON.parse(run.stdout) as { delta: unknown }).delta;
   return typeof delta === "number" ? delta : null;
