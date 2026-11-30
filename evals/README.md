@@ -1,5 +1,7 @@
 # Evals
 
+This is the `evals` branch. It keeps the evals that were removed from main on 2026-11-30. Do not merge it into main.
+
 This folder holds the data of the rig evals. [The evals design](../docs/design/evals.md) defines the arms, the validity gates and the decision rule. Its Appendix G says how to run a trial. The code is in [scripts/evals/](../scripts/evals/).
 
 | Path | What it holds |
