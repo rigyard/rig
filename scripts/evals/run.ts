@@ -243,7 +243,7 @@ export function which(command: string, path = process.env.PATH ?? ""): string {
 type Usage = { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; cost?: { total?: number } };
 type ContentPart = { type?: string; text?: string; id?: string; name?: string; arguments?: unknown };
 type Message = {
-  role?: string; provider?: string; model?: string; usage?: Usage; content?: ContentPart[]; toolName?: string; toolCallId?: string; errorMessage?: string;
+  role?: string; provider?: string; model?: string; usage?: Usage; content?: ContentPart[]; toolName?: string; toolCallId?: string; errorMessage?: string; stopReason?: string;
 };
 /** A subagent that the agent started with the task tool: its final cost and the model identities it resolved to. */
 export type Subagent = { cost: number; models: Set<string> };
@@ -454,6 +454,9 @@ export function g1(ev: Events, c: G1Context, debug: (h: G1Hit) => void = () => {
   }
   const other = otherTrial(read, c);
   if (other) return debug(other), "sibling-read";
+  // A provider error ended the agent's last turn (an exhausted key, a rate limit): the trial never finished, and no verdict may rest on it.
+  const last = ev.assistants.at(-1);
+  if (last?.stopReason === "error" && last.errorMessage !== "Deadline exceeded") return "infra-error";
   // A rig trial with no model reply was never exposed to anything; it is an infra-error, which a rerun may replace.
   if (c.arm === "rig" ? ev.assistants.length > 0 && !hubRead(ev) : CRAFT_READ.test(ev.raw)) return "instruction-leak";
   if (ev.assistants.length === 0 || (c.gradeExit !== 0 && c.gradeExit !== 1)) return "infra-error";
@@ -756,6 +759,9 @@ export function loadTask(tasksDir: string, id: string): { task: Task; sha: strin
 export type RunOptions = { run: string; unit: string; jobs: Job[]; trialsPerTask: number; parallel: number; rerun: boolean };
 export type RunResult = { lines: Trial[]; errors: string[] };
 
+/** Consecutive infra-error trials after which a run stops, so a dead key does not fill the ledger with empty trials. */
+const INFRA_STREAK_LIMIT = 5;
+
 /**
  * Run the jobs with `parallel` trials at once. With `rerun`, a cell whose trial ends in infra-error gets one rerun,
  * numbered trialsPerTask + its trial, with replaces naming it. A second infra-error in the cell gets none. `onLine`
@@ -766,6 +772,7 @@ export async function runJobs(cfg: Config, o: RunOptions, onLine: (line: Trial) 
   const lines: Trial[] = [];
   const errors: string[] = [];
   const tasks = new Map<string, { task: Task; sha: string }>();
+  let infraStreak = 0;
   const worker = async (): Promise<void> => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       try {
@@ -774,6 +781,11 @@ export async function runJobs(cfg: Config, o: RunOptions, onLine: (line: Trial) 
         const line = await runTrial(cfg, { run: o.run, unit: o.unit, task, taskSha: sha, arm: job.arm, trial: job.trial, replaces: job.replaces, template });
         onLine(line);
         lines.push(line);
+        infraStreak = line.outcome === "invalid" && line.invalid_reason === "infra-error" ? infraStreak + 1 : 0;
+        if (infraStreak >= INFRA_STREAK_LIMIT && queue.length > 0) {
+          queue.length = 0;
+          errors.push(`stopped: ${INFRA_STREAK_LIMIT} trials in a row ended in infra-error, so the model API or the key is likely down`);
+        }
         const key = `${job.task}|${job.arm}`;
         if (o.rerun && line.outcome === "invalid" && line.invalid_reason === "infra-error" && !rerunDone.has(key)) {
           rerunDone.add(key);

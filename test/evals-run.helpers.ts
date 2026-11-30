@@ -86,7 +86,7 @@ export const assistant = (o: { provider?: string; model?: string; cost?: number;
   type: "message_end",
   message: {
     role: "assistant", content: [{ type: "text", text: o.text ?? "done" }, ...(o.call ? [{ type: "toolCall", ...o.call }] : [])], provider: o.provider ?? PROVIDER, model: o.model ?? MODEL,
-    usage: { input: 100, output: 10, cacheRead: 5, cacheWrite: 1, cost: { total: o.cost ?? 0.001 } }, ...(o.error ? { errorMessage: o.error } : {}),
+    usage: { input: 100, output: 10, cacheRead: 5, cacheWrite: 1, cost: { total: o.cost ?? 0.001 } }, ...(o.error ? { errorMessage: o.error, stopReason: "error" } : {}),
   },
 });
 export const toolResult = (text: string, toolName = "read", toolCallId?: string): string =>

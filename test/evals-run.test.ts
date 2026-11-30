@@ -399,6 +399,25 @@ describe("many trials", () => {
     assert.ok(new Set([1, 2, 3, 4, 5].map(orders)).size > 1, "different seeds give different orders");
   });
 
+  test("a provider error that ends the last turn is an infra-error, and five in a row stop the run", async () => {
+    const ids = ["a__b-1", "a__b-2", "a__b-3", "a__b-4", "a__b-5", "a__b-6", "a__b-7", "a__b-8"];
+    const s = world(ids);
+    buildRegistry(s.source, s.cfg.tasksDir);
+    const env = {
+      ...process.env, RIG_EVAL_SWE_DIR: s.source, RIG_EVAL_ARTIFACTS: s.cfg.artifacts, RIG_EVAL_WORK: s.cfg.work, RIG_EVAL_SANDBOX: "0",
+      RIG_EVAL_OMP: s.cfg.omp, RIG_EVAL_RIG: s.cfg.rig,
+    };
+    const log: string[] = [];
+    const cli = (args: string[]): Promise<number> => main([...args, "--ledger", s.cfg.ledger, "--tasks-dir", s.cfg.tasksDir], env, (l) => log.push(l));
+    assert.equal(await cli(["prereg", "--run", RUN, "--unit", "rule:sample", "--arms", "none,rig", "--tasks", ids.map((_, i) => `fx${i + 1}`).join(","), "--model", MODEL, "--seed", "3"]), 0);
+    scenario(s.bin, { only: true, hub: false, lines: [assistant({ error: "403 Key limit exceeded" })] });
+    assert.equal(await cli(["run", "--run", RUN, "-P", "1"]), 1);
+    const trials = readLedger(s.cfg.ledger).filter((l): l is Trial => l.kind === "trial");
+    assert.ok(trials.length >= 5 && trials.length < 16, `${trials.length} trials`);
+    assert.ok(trials.every((t) => reason(t) === "infra-error"));
+    assert.ok(log.some((l) => /stopped: 5 trials in a row ended in infra-error/.test(l)));
+  });
+
   test("run reruns an infra-error cell once with replaces, writes parseable lines, and a second run adds nothing", async () => {
     const s = world(["acme__app-1", "acme__app-2"]);
     buildRegistry(s.source, s.cfg.tasksDir);
