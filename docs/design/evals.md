@@ -1,28 +1,26 @@
-# Evals v2
+# Evals
 
 | Field | Value |
 | --- | --- |
 | Owner | rig maintainer |
-| Status | Draft, proposed |
-| Decision | Replace every eval, grader and report with the design below |
+| Status | Implemented. The first preregistered run is in progress |
+| Decision | Every eval follows the design below |
 | Last updated | 2026-11-29 |
 
-## Decision requested
+## Goal
 
-Approve a rebuild of the rig evals. Every result must end in one of four verdicts: helps, hurts, no effect, or inconclusive. A result that the eval itself may have caused gets an "invalid" label that names the broken part, and no verdict.
+Every result of a rig eval ends in one of four verdicts: helps, hurts, no effect, or inconclusive. A result that the eval itself may have caused gets an "invalid" label that names the broken part, and no verdict.
 
-The rebuild removes the current fixtures, graders, reports, runs and run history. One short file keeps the findings that v2 reuses. Git keeps the rest. The first runs use omp with `tencent/hy4-flash`, because a trial costs well under 0.01 USD.
+The first runs use omp with `tencent/hy4-flash`, because a trial costs well under 0.01 USD.
 
-Nothing blocks the first phase. The task pool (phase 2) depends on the calibration result.
+## Why this design
 
-## Why rebuild
+An eval must tell "the rule does nothing" from "the eval is broken". These faults hide that difference:
 
-The current evals cannot tell "the rule does nothing" from "the eval is broken":
-
-- **Graders are not checked before use.** Two graders failed correct work, and each fault surfaced only after a run, by hand.
-- **Tasks without headroom stay in the verdict table.** One task sits at 0 % in both arms and one at 100 %. Neither can show a difference.
-- **No decision rule.** Three trials per cell and hand-written verdicts such as "leans toward helps".
-- **The tested text is not what rig ships.** The rule sentence of the old unit is not in any pack.
+- **Graders are not checked before use.** A grader can reject correct work, and the fault then surfaces only by hand after a run.
+- **Tasks without headroom stay in the verdict table.** A task at 0 % or 100 % in every arm cannot show a difference.
+- **No decision rule.** Few trials per cell and hand-written verdicts such as "leans toward helps".
+- **The tested text is not what rig ships.** A rule sentence that no pack contains tests nothing of rig.
 
 ## Arms
 
@@ -100,11 +98,10 @@ Task ids are `fx1`, `fx2` and so on. An id is given only to a task that passed G
 
 ## Open questions
 
-1. Should the old history stay readable in the report, or only in the archive?
-2. Is a 20 to 80 % pool band right for hy4-flash, or should the band be wider for a weak model?
-3. Who reviews the G4 failure sample: a person, or a second model checked against the reference patches first? The documentation judges of Appendix F never fill this role.
-4. The driver gives an id to every validated candidate before calibration, because calibration lines need one. The Tasks section gives ids only after G2 and G3. Which rule holds?
-5. Closed: agents reached the upstream fix over the network, and half the calibration trials looked it up (Appendix G). The driver now does both: omp gets only local tools, and the sandbox reaches only a per-trial proxy that allows the model API. Calibration must run again, because every calibration trial before this change is void. A later calibration on 2026-11-29 found that agents still read stale trial logs and launcher scripts under `/private/tmp`, because the profile left the shared temp roots open, and could list sibling trial dirs through the ancestors of the box. The profile now denies the temp roots and gives the ancestors metadata reads only. That calibration is void too.
+1. Is a 20 to 80 % pool band right for hy4-flash, or should the band be wider for a weak model?
+2. Who reviews the G4 failure sample: a person, or a second model checked against the reference patches first? The documentation judges of Appendix F never fill this role.
+3. The driver gives an id to every validated candidate before calibration, because calibration lines need one. The Tasks section gives ids only after G2 and G3. Which rule holds?
+4. Closed: agents reached the upstream fix over the network, and half the calibration trials looked it up (Appendix G). The driver now does both: omp gets only local tools, and the sandbox reaches only a per-trial proxy that allows the model API. Calibration must run again, because every calibration trial before this change is void. A later calibration on 2026-11-29 found that agents still read stale trial logs and launcher scripts under `/private/tmp`, because the profile left the shared temp roots open, and could list sibling trial dirs through the ancestors of the box. The profile now denies the temp roots and gives the ancestors metadata reads only. That calibration is void too.
 
 ## Uncertainties
 
@@ -126,7 +123,7 @@ Overall confidence that the design gives an unambiguous verdict where the data a
 - B. [Task candidates](#b-task-candidates)
 - C. [Statistics](#c-statistics)
 - D. [Slop metrics](#d-slop-metrics)
-- E. [What is removed](#e-what-is-removed)
+- E. [Judge calibration](#e-judge-calibration)
 - F. [Documentation grading](#f-documentation-grading)
 - G. [Running a trial](#g-running-a-trial)
 
@@ -149,7 +146,7 @@ Not sourced: a standard margin for coding agents, a standard for preregistration
 
 ### B. Task candidates
 
-The 2026-11-11 import validated 16 SWE-rebench instances from the 2026-01 to 2026-03 splits. Each fails at its base and passes with the gold patch, offline, in a local venv. Three of them are interface tasks, which count as implementation. Calibration has not run. The list, licenses and validation table are in the import README of that date. Aider Polyglot Python exercises run natively and are the second implementation source, with a known contamination risk.
+The import of 2026-11 validated 89 SWE-rebench instances from the 2026-01 to 2026-03 splits. Each fails at its base and passes with the gold patch, offline, in a local venv. Some are interface tasks, which count as implementation. The none arm is calibrated on all 89. The list, licenses and validation table are in the import README of that date. Aider Polyglot Python exercises run natively and are the second implementation source, with a known contamination risk.
 
 ### C. Statistics
 
@@ -175,11 +172,25 @@ Computed from the final diff against the base. Each is a count, not a judgment:
 - Leftover debug output: added `print`, `console.log` or `debugger` lines outside tests.
 - Complexity change: cyclomatic complexity of touched functions after minus before.
 
-### E. What is removed
+### E. Judge calibration
 
-All of v1: the fixtures, graders and prompts, the eval report, the evals readme and contributing guide, the suite file, the run folders, the run history, the v1 scripts and their tests. The append-only test moves to the new ledger. The helpers that v2 reuses (the privacy scan and the git prefix check) move into the v2 ledger module first.
+The judges are basal at two sizes, pico and mini. AUC measures how well a judge ranks the good case above the bad case. 0.5 is chance and 1 is perfect. The intervals are 95 % intervals. A run on 2026-11-10 used 42 labeled cases: 30 code fixes over 5 bugs and 12 prose passages.
 
-One file, `evals/v1-findings.md`, keeps what v2 reuses: the judge results of basal (AUC per subset, per-rule pair accuracy, the length effect), the one preregistered result with its caveat that the tasks were picked for the effect, the null result on real rig bugs, and the eval faults that the gates now catch. Git history keeps every removed file.
+| Judge | All 42 | Code, 30 | Prose, 12 |
+| --- | --- | --- | --- |
+| pico | 0.85 (0.72 to 0.94) | 0.88 (0.75 to 0.98) | 0.75 (0.38 to 1.00) |
+| mini | 0.76 (0.60 to 0.89) | 0.87 (0.72 to 1.00) | 0.75 (0.41 to 1.00) |
+
+A second run used 24 matched pairs of prose: a compliant text and a violating text for one rule. Pair accuracy is the share of pairs where the judge scored the compliant text higher.
+
+| Rule | pico pairs | mini pairs |
+| --- | --- | --- |
+| No filler or hedging | 8 of 8 | 7 of 8 |
+| Short declarative sentences | 3 of 8 | 6 of 8 |
+| Concrete words | 8 of 8 | 8 of 8 |
+| All 24 pairs | 19 of 24, AUC 0.85 | 21 of 24, AUC 0.74 |
+
+In 20 of the 24 pairs the compliant text was also the shorter one, so the rule "the shorter text wins" alone scores 20 of 24. A judge result on these pairs can measure length and not the rule. basal is therefore usable per rule after a check like this one, not as a general prose grader. A judge score never changes a verdict.
 
 ### F. Documentation grading
 

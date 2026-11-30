@@ -1,4 +1,4 @@
-// Builders for the evals v2 driver tests: a fake SWE-rebench task source, stub omp, rig and grade.sh commands, and
+// Builders for the evals driver tests: a fake SWE-rebench task source, stub omp, rig and grade.sh commands, and
 // canned omp JSON events. Nothing here touches the network or a real omp.
 
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";

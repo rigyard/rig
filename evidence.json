@@ -3,7 +3,7 @@
   "units": {
     "pstack/principle-fix-root-causes": {
       "status": "untested",
-      "source": "run 2026-11-11-pilot-principle-fix-root-causes, removed with evals v1",
+      "source": "run 2026-11-11-pilot-principle-fix-root-causes, removed with the old evals",
       "models": [
         "claude-sonnet-5-5"
       ],

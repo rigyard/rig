@@ -1,5 +1,5 @@
-// scripts/evals/privacy.ts — the privacy scan of evals v2. A ledger line that names a private host, path, address or
-// cluster cannot be committed. Copied from the v1 scan in scripts/evals-history.ts, which goes away with v1.
+// scripts/evals/privacy.ts — the privacy scan of the evals. A ledger line that names a private host, path, address or
+// cluster cannot be committed.
 
 export const ALLOWED_HOSTS = ["github.com"];
 /** Directories under ~/ that every user of a tool or OS has and that name no person and no machine. Any other ~/ path is flagged. */

@@ -1,12 +1,11 @@
 # Evals
 
-This folder holds the data of the rig evals. [The evals v2 design](../docs/design/evals-v2.md) defines the arms, the validity gates and the decision rule. Its Appendix G says how to run a trial. The code is in [scripts/evals/](../scripts/evals/).
+This folder holds the data of the rig evals. [The evals design](../docs/design/evals.md) defines the arms, the validity gates and the decision rule. Its Appendix G says how to run a trial. The code is in [scripts/evals/](../scripts/evals/).
 
 | Path | What it holds |
 | --- | --- |
 | [ledger.jsonl](./ledger.jsonl) | One JSON line per preregistration, trial, calibration, grader check and audit. Append-only. |
 | [vale/](./vale/) | The Vale style that grades documentation tasks. |
-| [v1-findings.md](./v1-findings.md) | The results of evals v1 that v2 reuses, and the v1 faults that the v2 gates catch. |
 
 The task registry goes in `tasks/`, one `task.json` per task. `node scripts/evals/tasks.ts build-registry --source <dir>` writes it from a folder of validated SWE-rebench instances. `RIG_EVAL_SWE_DIR` can replace `--source`.
 

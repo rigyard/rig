@@ -1,4 +1,4 @@
-// The evals v2 trial driver: one trial gives one valid ledger line, every G1 reason and failure class comes from code,
+// The evals trial driver: one trial gives one valid ledger line, every G1 reason and failure class comes from code,
 // the placebo file matches the rig frame length, reruns name what they replace, and no machine path reaches the ledger.
 
 import assert from "node:assert/strict";

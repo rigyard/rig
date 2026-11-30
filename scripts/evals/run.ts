@@ -1,4 +1,4 @@
-// scripts/evals/run.ts — the omp trial driver of evals v2 (docs/design/evals-v2.md, appendix G).
+// scripts/evals/run.ts — the omp trial driver of the evals (docs/design/evals.md, appendix G).
 //
 // One trial: copy the fixture into a fresh box, set up the arm, run omp in print mode under a per-trial sandbox,
 // capture the diff, run the hidden grader, compute the metrics and the G1 checks, write the artifacts, and return one

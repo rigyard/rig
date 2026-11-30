@@ -1,4 +1,4 @@
-// The change-size and slop metrics of evals v2 on small diffs.
+// The change-size and slop metrics of the evals on small diffs.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

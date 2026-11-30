@@ -1,5 +1,5 @@
 // scripts/evals/doc-grade.ts — the deterministic grade of one document against the doc block of its task.json
-// (docs/design/evals-v2.md, appendix F). The pass verdict uses only the fact patterns and the word limit:
+// (docs/design/evals.md, appendix F). The pass verdict uses only the fact patterns and the word limit:
 //
 // - A fact is found when its pattern matches anywhere in the document. It is wrong when any of its wrong patterns
 //   matches. Patterns are JavaScript regex sources, matched case-insensitively.

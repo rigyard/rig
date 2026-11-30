@@ -1,5 +1,5 @@
 // scripts/evals/metrics.ts — the change-size and slop metrics of one trial, from its final unified diff against the
-// base (docs/design/evals-v2.md, appendix D). Each metric is a count from text patterns, not a parse of the code:
+// base (docs/design/evals.md, appendix D). Each metric is a count from text patterns, not a parse of the code:
 //
 // - comment_density: added comment lines / added non-blank lines, over Python (#) and JS/TS (//, /* */) files only.
 //   Docstrings do not count. null when no such line was added.

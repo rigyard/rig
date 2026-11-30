@@ -1,4 +1,4 @@
-// The evals v2 ledger and task.json parsers reject every malformed line, and the committed ledger only grows.
+// The evals ledger and task.json parsers reject every malformed line, and the committed ledger only grows.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

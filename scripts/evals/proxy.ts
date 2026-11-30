@@ -1,4 +1,4 @@
-// scripts/evals/proxy.ts — the allowlist forward proxy of one evals v2 trial (docs/design/evals-v2.md, appendix G).
+// scripts/evals/proxy.ts — the allowlist forward proxy of one evals trial (docs/design/evals.md, appendix G).
 //
 // The trial sandbox lets omp open one TCP connection target: this proxy on 127.0.0.1. The proxy runs in the driver,
 // outside the sandbox. It tunnels CONNECT only to the host:port pairs of RIG_EVAL_MODEL_HOSTS, answers every other

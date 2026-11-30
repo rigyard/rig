@@ -1,4 +1,4 @@
-// The gates of evals v2 give their labels in order G1, G2, G4, G3, and the bootstrap decision rule is deterministic,
+// The gates of the evals give their labels in order G1, G2, G4, G3, and the bootstrap decision rule is deterministic,
 // puts each interval in the right verdict, and gives few false Helps and Hurts verdicts at the task floor.
 
 import assert from "node:assert/strict";
