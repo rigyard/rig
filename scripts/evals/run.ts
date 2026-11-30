@@ -32,9 +32,20 @@ export const ARMS = ["none", "rig", "placebo"] as const;
 export type Arm = (typeof ARMS)[number];
 export const HARNESS = "omp";
 export const TEST_HINT = "\n\nYou can run the tests with ./run-tests [pytest args].";
-/** omp print mode does not expand /craft, and agents often skip the skill. The prefix names it and the suffix tells the agent where to read it. */
-export const RIG_PREFIX = "/skill:craft ";
-export const RIG_SUFFIX = "\n\nStart by reading skill://craft with the read tool, then follow it.";
+/**
+ * omp print mode does not expand /skill:craft, but interactive omp does: it sends the skill body behind a header, its
+ * directory and the user's arguments. The rig arm sends the same message, so the agent sees what a user of /craft sees.
+ */
+export function skillInvocation(skillMd: string, baseDir: string, args: string): string {
+  const body = skillMd.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+  return [
+    '[IMPORTANT: User invoked the "craft" skill; follow its instructions. Full skill below.]',
+    body,
+    `[Skill directory: ${baseDir}]`,
+    "Resolve relative paths in this skill (e.g. `scripts/foo.js`, `templates/config.yaml`) against this absolute directory; read referenced assets and templates; run scripts with the terminal tool when skill instructions call for it.",
+    `User: ${args}`,
+  ].join("\n");
+}
 /**
  * The omp tools of a trial: local file, shell and subagent tools only. --no-tools drops MCP, extensions, custom tools
  * and memory; web_search, eval (browser), find (judge model), lsp, debug and ask stay off.
@@ -106,8 +117,11 @@ export function placeboText(bytes: number): string {
   return `${text.slice(0, bytes - 1).trimEnd().padEnd(bytes - 1, ".")}\n`;
 }
 
-/** The prompt of an arm: the task prompt plus the test hint, behind /skill:craft for the rig arm. */
-export const armPrompt = (arm: Arm, taskPrompt: string): string => `${arm === "rig" ? RIG_PREFIX : ""}${taskPrompt}${TEST_HINT}${arm === "rig" ? RIG_SUFFIX : ""}`;
+/** The prompt of an arm: the task prompt plus the test hint, wrapped as a /skill:craft invocation for the rig arm. */
+export const armPrompt = (arm: Arm, taskPrompt: string, craftDir: string): string => {
+  const task = `${taskPrompt}${TEST_HINT}`;
+  return arm === "rig" ? skillInvocation(readFileSync(join(craftDir, "SKILL.md"), "utf8"), craftDir, task) : task;
+};
 
 /** Parse an omp --max-time value: seconds, or a number with s, m or h. */
 export function parseDuration(value: string): number {
@@ -319,7 +333,18 @@ export type G1Hit = { rule: string; match: string; context: string };
 const hit = (rule: string, match: string, text: string, at: number): G1Hit => ({ rule, match, context: text.slice(Math.max(0, at - 150), at + match.length + 150) });
 
 /** True when a read tool result shows the craft hub, the file that /skill:craft makes the agent read. */
-export const hubRead = (ev: Events): boolean => ev.toolResults.some((r) => r.toolName === "read" && HUB_RESULT.test(texts(r)));
+/** A read of the craft hub: the result has the hub header, or the call names the hub file and the result is the hub text. */
+const HUB_PATH = /(?:^|\/)skills\/craft\/hub\.md$|^skill:\/\/craft\/hub\.md$/;
+export const hubRead = (ev: Events): boolean => {
+  const hubCalls = new Set<string>();
+  for (const a of ev.assistants) {
+    for (const part of a.content ?? []) {
+      const path = (part.arguments as { path?: unknown } | undefined)?.path;
+      if (part.type === "toolCall" && part.name === "read" && part.id && typeof path === "string" && HUB_PATH.test(path)) hubCalls.add(part.id);
+    }
+  }
+  return ev.toolResults.some((r) => r.toolName === "read" && (HUB_RESULT.test(texts(r)) || (!!r.toolCallId && hubCalls.has(r.toolCallId) && /^---\nname: poteto-mode\n/.test(texts(r)))));
+};
 
 function walkFiles(dir: string, visit: (path: string) => void): void {
   if (!existsSync(dir)) return;
@@ -453,8 +478,10 @@ function otherTrial(read: string, c: G1Context): G1Hit | null {
   if (dir) return hit("trial-dir-name", dir[0], rest, dir.index ?? 0);
   const allowed = c.allowed.map(tail);
   const seen = new Set<string>();
-  for (const line of rest.split("\n")) {
-    if (DENIED.test(line)) continue;
+  const lines = rest.split("\n");
+  for (const [i, line] of lines.entries()) {
+    // A tool may wrap a long error: the denial can sit on the line before or after the path.
+    if (DENIED.test(line) || DENIED.test(lines[i - 1] ?? "") || DENIED.test(lines[i + 1] ?? "")) continue;
     for (const m of line.matchAll(TEMP_PATH)) {
       const p = m[0].replace(/\.+$/, "");
       if (seen.has(p) || allowed.some((a) => tail(p) === a || tail(p).startsWith(`${a}/`))) continue;
@@ -610,7 +637,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
     if (arm === "placebo") writeFileSync(join(agentDir, "AGENTS.md"), placeboText((spec.template as Template).frameBytes));
   }
 
-  const prompt = armPrompt(arm, readFileSync(join(cfg.source, task.prompt_file), "utf8"));
+  const prompt = armPrompt(arm, readFileSync(join(cfg.source, task.prompt_file), "utf8"), join(box, "home", ".agents/skills/craft"));
   const env: NodeJS.ProcessEnv = { PATH: [dirname(cfg.omp), "/usr/bin", "/bin"].join(delimiter), HOME: join(box, "home"), TMPDIR: join(box, "tmp"), PI_CODING_AGENT_DIR: agentDir };
   if (process.env.OPENROUTER_API_KEY) env.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
   let cmd = cfg.omp;

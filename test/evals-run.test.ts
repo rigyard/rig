@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { appendLedgerLine, type InvalidReason, type Prereg, readLedger, type Trial } from "../scripts/evals/ledger.ts";
 import {
-  type Arm, buildTemplate, type Config, g1, type G1Hit, hiddenLines, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, readEvents, removeTree, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
+  type Arm, buildTemplate, type Config, g1, type G1Hit, hiddenLines, hubRead, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, readEvents, removeTree, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
 } from "../scripts/evals/run.ts";
 import { buildRegistry } from "../scripts/evals/tasks.ts";
 import { assistant, FRAME, HIDDEN, HUB, MODEL, PROVIDER, scenario, type Scenario, subagent, toolResult, world } from "./evals-run.helpers.ts";
@@ -287,6 +287,26 @@ describe("one trial", () => {
     });
   }
 
+  test("hubRead accepts a plain-path read of the hub, and only when the call names the hub file", () => {
+    const hub = "---\nname: poteto-mode\ndescription: x\n---\n# Poteto mode";
+    const call = (id: string, path: string) => assistant({ call: { id, name: "read", arguments: { path } } });
+    assert.equal(hubRead(readEvents([call("c1", "/box/home/.agents/skills/craft/hub.md"), toolResult(hub, "read", "c1")].join("\n"))), true);
+    assert.equal(hubRead(readEvents([call("c1", "skill://craft/hub.md"), toolResult(hub, "read", "c1")].join("\n"))), true);
+    assert.equal(hubRead(readEvents([call("c1", "/box/dir/notes.md"), toolResult(hub, "read", "c1")].join("\n"))), false);
+    assert.equal(hubRead(readEvents([call("c1", "/box/home/.agents/skills/craft/hub.md"), toolResult("# other", "read", "c1")].join("\n"))), false);
+  });
+
+  test("G1 ignores a temp path in an error that the tool wrapped onto two lines", () => {
+    const real = mkdtempSync(join(realpathSync(tmpdir()), "rig-wrap-"));
+    const ev = readEvents([assistant(), toolResult(`git: error: couldn't create cache file '${real}'\n(errno=Operation not permitted)`, "bash")].join("\n"));
+    const verdict = g1(ev, {
+      arm: "none", provider: PROVIDER, model: MODEL, source: "/src", trialRoots: [], allowed: [], inFixture: () => false, run: RUN, cell: "fx1-none-1",
+      hidden: [], upstream: upstreamPattern("acme__app-1"), written: new Set(), gradeExit: 0,
+    });
+    rmSync(real, { recursive: true, force: true });
+    assert.equal(verdict, null);
+  });
+
   test("the G1 debug callback names the rule that fired and the text it matched", () => {
     const ev = readEvents([assistant(), toolResult("cat old/notes: see acme/app/pull/1 for the merged options", "bash")].join("\n"));
     const hits: G1Hit[] = [];
@@ -355,13 +375,16 @@ describe("one trial", () => {
     assert.doesNotMatch(PLACEBO_PARAGRAPH, /bug|test|caller|scope|verif|check|fix/i);
   });
 
-  test("the rig arm runs in the rig home with the frame and a /skill:craft prompt", async () => {
+  test("the rig arm runs in the rig home with the frame and a craft skill invocation prompt", async () => {
     const s = setup();
     await trial(s, "rig", { shell: 'cp "$PI_CODING_AGENT_DIR/AGENTS.md" ../../frame.md; printf %s "$PROMPT" > ../../prompt.txt' }, { keep: true });
     const cell = join(s.cfg.work, RUN, "fx1-rig-1");
     assert.equal(readFileSync(join(cell, "frame.md"), "utf8"), FRAME);
-    assert.match(readFileSync(join(cell, "prompt.txt"), "utf8"), /^\/skill:craft Fix the bug/);
-    assert.match(readFileSync(join(cell, "prompt.txt"), "utf8"), /\n\nStart by reading skill:\/\/craft with the read tool, then follow it\.$/);
+    const prompt = readFileSync(join(cell, "prompt.txt"), "utf8");
+    assert.match(prompt, /^\[IMPORTANT: User invoked the "craft" skill; follow its instructions\. Full skill below\.\]\n/);
+    assert.match(prompt, /\[Skill directory: [^\]]*home\/\.agents\/skills\/craft\]/);
+    assert.match(prompt, /\nUser: Fix the bug/);
+    assert.equal(/^---\nname:/m.test(prompt), false, "the frontmatter is not part of the body");
   });
 });
 

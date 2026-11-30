@@ -103,7 +103,7 @@ export type Scenario = {
   lines?: string[];
   /** Replace the default event lines (two assistant messages) instead of adding to them. */
   only?: boolean;
-  /** Print the craft hub read when the prompt starts with /skill:craft. Default true. */
+  /** Print the craft hub read when the prompt is a craft skill invocation. Default true. */
   hub?: boolean;
   exit?: number;
   sleep?: number;
@@ -120,7 +120,7 @@ export function scenario(bin: string, s: Scenario): void {
   write(join(bin, "scenario.sh"), [
     `printf 'FIX=${s.fix ?? "ok"}\\n' > app.py`,
     s.shell ?? "",
-    s.hub === false ? "" : `case "$PROMPT" in "/skill:craft "*) printf '%s\\n' '${toolResult(HUB)}' ;; esac`,
+    s.hub === false ? "" : `case "$PROMPT" in "[IMPORTANT: User invoked"*) printf '%s\\n' '${toolResult(HUB)}' ;; esac`,
     `sed "s|CWD_HERE|$PWD|" <<'EVENTS'`,
     ...lines,
     "EVENTS",
