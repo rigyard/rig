@@ -32,8 +32,9 @@ export const ARMS = ["none", "rig", "placebo"] as const;
 export type Arm = (typeof ARMS)[number];
 export const HARNESS = "omp";
 export const TEST_HINT = "\n\nYou can run the tests with ./run-tests [pytest args].";
-/** omp print mode does not expand /craft. /skill:craft makes the agent read the craft skill with its read tool. */
+/** omp print mode does not expand /craft, and agents often skip the skill. The prefix names it and the suffix tells the agent where to read it. */
 export const RIG_PREFIX = "/skill:craft ";
+export const RIG_SUFFIX = "\n\nStart by reading skill://craft with the read tool, then follow it.";
 /**
  * The omp tools of a trial: local file, shell and subagent tools only. --no-tools drops MCP, extensions, custom tools
  * and memory; web_search, eval (browser), find (judge model), lsp, debug and ask stay off.
@@ -106,7 +107,7 @@ export function placeboText(bytes: number): string {
 }
 
 /** The prompt of an arm: the task prompt plus the test hint, behind /skill:craft for the rig arm. */
-export const armPrompt = (arm: Arm, taskPrompt: string): string => `${arm === "rig" ? RIG_PREFIX : ""}${taskPrompt}${TEST_HINT}`;
+export const armPrompt = (arm: Arm, taskPrompt: string): string => `${arm === "rig" ? RIG_PREFIX : ""}${taskPrompt}${TEST_HINT}${arm === "rig" ? RIG_SUFFIX : ""}`;
 
 /** Parse an omp --max-time value: seconds, or a number with s, m or h. */
 export function parseDuration(value: string): number {

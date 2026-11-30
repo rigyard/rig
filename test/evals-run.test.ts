@@ -361,6 +361,7 @@ describe("one trial", () => {
     const cell = join(s.cfg.work, RUN, "fx1-rig-1");
     assert.equal(readFileSync(join(cell, "frame.md"), "utf8"), FRAME);
     assert.match(readFileSync(join(cell, "prompt.txt"), "utf8"), /^\/skill:craft Fix the bug/);
+    assert.match(readFileSync(join(cell, "prompt.txt"), "utf8"), /\n\nStart by reading skill:\/\/craft with the read tool, then follow it\.$/);
   });
 });
 
