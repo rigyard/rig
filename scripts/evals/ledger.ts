@@ -64,13 +64,17 @@ type TrialBase = {
   model: string;
   effort: string;
   trial: number;
-  /** The number of an earlier infra-error trial of the same cell that this trial reruns. */
+  /** The number of an earlier trial of the same cell that this trial reruns: an infra-error, or a timeout that this trial reruns with a longer cap. */
   replaces?: number;
+  /** The wall-clock cap of the trial in seconds. A line without it ran under the 600 s cap of the first runs. */
+  max_time_s?: number;
   metrics: TrialMetrics;
   diff_sha256: string;
   /** Descriptive judge scores of a documentation trial. analyze.ts never reads them. */
   judges?: TrialJudges;
 };
+/** The cap of the first runs, which lines without max_time_s ran under. */
+export const DEFAULT_MAX_TIME_S = 600;
 export type PassTrial = TrialBase & { outcome: "pass" };
 export type FailTrial = TrialBase & { outcome: "fail"; failure_class: FailureClass };
 export type InvalidTrial = TrialBase & { outcome: "invalid"; invalid_reason: InvalidReason };
@@ -263,6 +267,7 @@ const TRIAL: Record<string, Check> = {
   effort: match(WORD),
   trial: int(1),
   replaces: int(1),
+  max_time_s: int(1),
   outcome: oneOf(["pass", "fail", "invalid"]),
   invalid_reason: oneOf(INVALID_REASONS),
   failure_class: oneOf(FAILURE_CLASSES),
@@ -327,7 +332,7 @@ export function validateLedgerLine(value: unknown): string[] {
     return errors;
   }
   if (kind === "trial") {
-    const errors = checkFields(value, TRIAL, new Set(["invalid_reason", "failure_class", "replaces", "judges"]));
+    const errors = checkFields(value, TRIAL, new Set(["invalid_reason", "failure_class", "replaces", "max_time_s", "judges"]));
     if (errors.length) return errors;
     const t = value as Record<string, unknown>;
     if (("invalid_reason" in t) !== (t.outcome === "invalid")) errors.push("invalid_reason comes only, and always, with outcome invalid");
@@ -382,7 +387,8 @@ function linkProblems(
       const target = trialKey(line.run, line.arm, line.task, line.replaces, line);
       const earlier = seen.get(target);
       if (!earlier) errors.push(`replaces ${line.replaces}, which is no earlier trial of the same cell and model`);
-      else if (earlier.outcome !== "invalid" || earlier.invalid_reason !== "infra-error") errors.push(`replaces ${line.replaces}, which is not an infra-error trial`);
+      else if (!(earlier.outcome === "invalid" && earlier.invalid_reason === "infra-error") && !(earlier.outcome === "fail" && earlier.failure_class === "timeout")) errors.push(`replaces ${line.replaces}, which is neither an infra-error trial nor a timeout`);
+      else if (earlier.outcome === "fail" && (line.max_time_s ?? 0) <= (earlier.max_time_s ?? DEFAULT_MAX_TIME_S)) errors.push(`replaces timeout trial ${line.replaces}, so max_time_s must exceed ${earlier.max_time_s ?? DEFAULT_MAX_TIME_S}`);
       else if (replaced.has(target)) errors.push(`trial ${line.replaces} is already replaced`);
     }
     if (seen.has(trialKey(line.run, line.arm, line.task, line.trial, line))) errors.push("duplicate of an earlier trial");

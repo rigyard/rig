@@ -53,17 +53,20 @@ describe("ledger parser", () => {
     ["a trial above trials_per_task", [prereg(), trial("rig", "fx1", 4, "pass")], /above trials_per_task 3 and replaces no trial/],
     ["a rerun of no earlier trial", [prereg(), trial("rig", "fx1", 4, "pass", { replaces: 1 })], /replaces 1, which is no earlier trial/],
     ["a rerun of a trial of another arm", [prereg(), trial("none", "fx1", 1, "invalid"), trial("rig", "fx1", 4, "pass", { replaces: 1 })], /no earlier trial/],
-    ["a rerun of a pass", [prereg(), trial("rig", "fx1", 1, "pass"), trial("rig", "fx1", 4, "pass", { replaces: 1 })], /not an infra-error trial/],
+    ["a rerun of a pass", [prereg(), trial("rig", "fx1", 1, "pass"), trial("rig", "fx1", 4, "pass", { replaces: 1 })], /neither an infra-error trial nor a timeout/],
     [
       "a rerun of a grader-read trial",
       [prereg(), trial("rig", "fx1", 1, "invalid", { invalid_reason: "grader-read" }), trial("rig", "fx1", 4, "pass", { replaces: 1 })],
-      /not an infra-error trial/,
+      /neither an infra-error trial nor a timeout/,
     ],
     [
       "a second rerun of one trial",
       [prereg(), trial("rig", "fx1", 1, "invalid"), trial("rig", "fx1", 4, "invalid", { replaces: 1 }), trial("rig", "fx1", 5, "pass", { replaces: 1 })],
       /trial 1 is already replaced/,
     ],
+    ["a rerun of a non-timeout failure", [prereg(), trial("rig", "fx1", 1, "fail"), trial("rig", "fx1", 4, "pass", { replaces: 1, max_time_s: 900 })], /neither an infra-error trial nor a timeout/],
+    ["a rerun of a timeout under the same cap", [prereg(), trial("rig", "fx1", 1, "fail", { failure_class: "timeout" }), trial("rig", "fx1", 4, "pass", { replaces: 1 })], /max_time_s must exceed 600/],
+    ["a rerun of a timeout under a shorter cap", [prereg(), trial("rig", "fx1", 1, "fail", { failure_class: "timeout", max_time_s: 900 }), trial("rig", "fx1", 4, "pass", { replaces: 1, max_time_s: 600 })], /max_time_s must exceed 900/],
     ["a rerun above 2 x trials_per_task", [prereg(), trial("rig", "fx1", 1, "invalid"), trial("rig", "fx1", 7, "pass", { replaces: 1 })], /above 2 x trials_per_task/],
     ["an IP address outside harness_version", [prereg(), trial("rig", "fx1", 1, "pass", { harness: ["10", "0", "0", "1"].join(".") })], /IP address/],
     ["a private host in harness_version", [prereg(), trial("rig", "fx1", 1, "pass", { harness_version: "localhost" })], /localhost/],
@@ -83,6 +86,11 @@ describe("ledger parser", () => {
   test("accepts a chain of reruns of infra-error trials up to 2 x trials_per_task", () => {
     const lines = [prereg(), trial("rig", "fx1", 1, "invalid"), trial("rig", "fx1", 4, "invalid", { replaces: 1 }), trial("rig", "fx1", 6, "pass", { replaces: 4 })];
     assert.equal(parseLedger(jsonl(lines)).length, 4);
+  });
+
+  test("accepts a rerun of a timeout under a longer cap", () => {
+    const lines = [prereg(), trial("rig", "fx1", 1, "fail", { failure_class: "timeout" }), trial("rig", "fx1", 4, "pass", { replaces: 1, max_time_s: 900 })];
+    assert.equal(parseLedger(jsonl(lines)).length, 3);
   });
 
   test("finds a private path behind a JSON escape or in the first value of a duplicate key", () => {

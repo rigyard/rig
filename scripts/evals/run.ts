@@ -718,6 +718,7 @@ export async function runTrial(cfg: Config, spec: TrialSpec): Promise<Trial> {
     schema: 2, kind: "trial", run: spec.run, date: today(), unit: spec.unit, arm, task: task.id, task_sha256: spec.taskSha, grader_sha256: graderSha,
     harness: HARNESS, harness_version: harnessVersion(cfg.omp), model: cfg.model, effort: effortOf(cfg.thinking), trial: spec.trial,
     ...(spec.replaces === undefined ? {} : { replaces: spec.replaces }),
+    max_time_s: cfg.maxTimeS,
     ...(invalid ? { outcome: "invalid", invalid_reason: invalid } : grade.code === 0 ? { outcome: "pass" } : {
       outcome: "fail", failure_class: failureClass(timedOut, graded, metrics.test_edits),
     }),
@@ -806,16 +807,18 @@ export async function runJobs(cfg: Config, o: RunOptions, onLine: (line: Trial) 
 
 /**
  * The jobs of a run that the ledger does not hold yet, plus one rerun for each infra-error trial of a cell that has
- * had no rerun. Running the same run twice continues it instead of duplicating lines.
+ * had no rerun. With retryTimeouts, a timeout trial gets the same rerun, which the caller runs under a longer cap.
+ * Running the same run twice continues it instead of duplicating lines.
  */
-export function pendingJobs(lines: LedgerLine[], prereg: Prereg, model: ModelSpec, arms: Arm[], tasks: string[]): { jobs: Job[]; rerunDone: Set<string> } {
+export function pendingJobs(lines: LedgerLine[], prereg: Prereg, model: ModelSpec, arms: Arm[], tasks: string[], retryTimeouts = false): { jobs: Job[]; rerunDone: Set<string> } {
   const trials = lines.filter((l): l is Trial => l.kind === "trial" && l.run === prereg.run && l.model === model.model && l.effort === model.effort);
   const done = new Set(trials.map((t) => `${t.task}|${t.arm}|${t.trial}`));
   const rerunDone = new Set(trials.filter((t) => t.replaces !== undefined).map((t) => `${t.task}|${t.arm}`));
   const jobs = planJobs(tasks, arms, prereg.trials_per_task, prereg.seed).filter((j) => !done.has(`${j.task}|${j.arm}|${j.trial}`));
   for (const t of trials) {
     const key = `${t.task}|${t.arm}`;
-    if (t.outcome === "invalid" && t.invalid_reason === "infra-error" && t.replaces === undefined && !rerunDone.has(key)) {
+    const rerunnable = (t.outcome === "invalid" && t.invalid_reason === "infra-error") || (retryTimeouts && t.outcome === "fail" && t.failure_class === "timeout");
+    if (rerunnable && t.replaces === undefined && !rerunDone.has(key)) {
       rerunDone.add(key);
       jobs.push({ task: t.task, arm: t.arm as Arm, trial: prereg.trials_per_task + t.trial, replaces: t.trial });
     }
@@ -842,16 +845,16 @@ const OPTIONS = {
   run: { type: "string" }, unit: { type: "string" }, task: { type: "string" }, tasks: { type: "string" }, arm: { type: "string" },
   arms: { type: "string" }, trial: { type: "string" }, replaces: { type: "string" }, trials: { type: "string" }, P: { type: "string", short: "P" },
   ledger: { type: "string" }, "tasks-dir": { type: "string" }, model: { type: "string" }, provider: { type: "string" }, thinking: { type: "string" },
-  "max-time": { type: "string" }, margin: { type: "string" }, seed: { type: "string" }, keep: { type: "boolean" },
+  "max-time": { type: "string" }, margin: { type: "string" }, seed: { type: "string" }, keep: { type: "boolean" }, "retry-timeouts": { type: "boolean" },
 } as const;
 
 const USAGE = `usage:
   run.ts prereg --ledger <file> --run <date-name> --unit <unit> --arms none,rig,placebo --tasks fx1,fx2 --model <id> [--thinking <level>]
                 [--trials 1] [--margin 15] [--seed <n>]
   run.ts trial --ledger <file> --run <id> --task fx1 --arm none --trial 1 [--replaces <n>] [--model <id>] [--thinking <level>]
-  run.ts run --ledger <file> --run <id> [-P 4] [--tasks ...] [--arms ...] [--model <id>]
+  run.ts run --ledger <file> --run <id> [-P 4] [--tasks ...] [--arms ...] [--model <id>] [--retry-timeouts]
   run.ts calibrate --ledger <file> --run <id> --tasks fx1,fx2 --trials 3 --model <id> [--thinking <level>] [-P 4]
-common: [--tasks-dir <dir>] [--provider openrouter] [--max-time 10m] [--keep]`;
+common: [--tasks-dir <dir>] [--provider openrouter] [--max-time 15m] [--keep]`;
 
 const need = (v: string | undefined, what: string): string => {
   if (v === undefined || v === "") throw new Error(`missing ${what}\n${USAGE}`);
@@ -885,7 +888,7 @@ export function configFrom(v: Values, env: NodeJS.ProcessEnv, model: ModelSpec |
     provider: v.provider ?? "openrouter",
     model: need(v.model ?? model?.model, "--model"),
     thinking: thinking === "default" ? undefined : thinking,
-    maxTimeS: parseDuration(v["max-time"] ?? "10m"),
+    maxTimeS: parseDuration(v["max-time"] ?? "15m"),
     sandbox,
     modelHosts,
     omp: which(env.RIG_EVAL_OMP ?? "omp", env.PATH),
@@ -943,7 +946,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env,
       result = await runJobs(cfg, { run, unit: prereg.unit, jobs: [job], trialsPerTask: prereg.trials_per_task, parallel: 1, rerun: false }, append, template);
     } else {
       const tasks = v.tasks ? list(v.tasks) : prereg.tasks;
-      const { jobs, rerunDone } = pendingJobs(readLedger(cfg.ledger), prereg, model, arms, tasks);
+      const { jobs, rerunDone } = pendingJobs(readLedger(cfg.ledger), prereg, model, arms, tasks, v["retry-timeouts"] === true);
       log(`${jobs.length} jobs`);
       result = await runJobs(cfg, { run, unit: prereg.unit, jobs, trialsPerTask: prereg.trials_per_task, parallel: toInt(v.P ?? "1", "-P"), rerun: true }, append, template, rerunDone);
     }

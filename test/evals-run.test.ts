@@ -8,9 +8,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
+import { prereg as ledgerPrereg, trial as ledgerTrial } from "./evals-ledger.helpers.ts";
 import { appendLedgerLine, type InvalidReason, type Prereg, readLedger, type Trial } from "../scripts/evals/ledger.ts";
 import {
-  type Arm, buildTemplate, type Config, g1, type G1Hit, hiddenLines, hubRead, main, upstreamPattern, PLACEBO_PARAGRAPH, placeboText, planJobs, pythonDirs, readEvents, removeTree, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
+  type Arm, buildTemplate, type Config, g1, type G1Hit, hiddenLines, hubRead, main, upstreamPattern, PLACEBO_PARAGRAPH, pendingJobs, placeboText, planJobs, pythonDirs, readEvents, removeTree, runTrial, sandboxProfile, TEMP_ROOTS, type Template, trialSandbox,
 } from "../scripts/evals/run.ts";
 import { buildRegistry } from "../scripts/evals/tasks.ts";
 import { assistant, FRAME, HIDDEN, HUB, MODEL, PROVIDER, scenario, type Scenario, subagent, toolResult, world } from "./evals-run.helpers.ts";
@@ -578,6 +579,24 @@ describe("sandbox", () => {
     writeFileSync(profile, sandboxProfile(trialSandbox(s.cfg, box, venv, 1)));
     const run = spawnSync("sandbox-exec", ["-f", profile, join(venv, "bin", "python")], { encoding: "utf8" });
     assert.equal(run.stdout.trim(), "py-ok", run.stderr);
+  });
+});
+
+describe("pendingJobs", () => {
+  const model = { harness: "omp", model: "tencent/hy4-flash", effort: "default" };
+  const pre = ledgerPrereg({ trials_per_task: 1, tasks: ["fx1", "fx2"], arms: ["none", "rig"] });
+  const lines = [
+    pre, ledgerTrial("none", "fx1", 1, "fail", { failure_class: "timeout" }), ledgerTrial("rig", "fx1", 1, "pass"),
+    ledgerTrial("none", "fx2", 1, "invalid"), ledgerTrial("rig", "fx2", 1, "fail"),
+  ];
+  const keys = (j: { jobs: { task: string; arm: string; trial: number; replaces?: number }[] }): string[] => j.jobs.map((x) => `${x.task}-${x.arm}-${x.trial}${x.replaces ? `<${x.replaces}` : ""}`).sort();
+  test("an infra-error is rerun and a timeout is not, unless retryTimeouts is set", () => {
+    assert.deepEqual(keys(pendingJobs(lines, pre, model, ["none", "rig"], ["fx1", "fx2"])), ["fx2-none-2<1"]);
+    assert.deepEqual(keys(pendingJobs(lines, pre, model, ["none", "rig"], ["fx1", "fx2"], true)), ["fx1-none-2<1", "fx2-none-2<1"]);
+  });
+  test("a timeout that already has a rerun gets no second one", () => {
+    const done = [...lines, ledgerTrial("none", "fx1", 2, "pass", { replaces: 1, max_time_s: 900 })];
+    assert.deepEqual(keys(pendingJobs(done, pre, model, ["none", "rig"], ["fx1", "fx2"], true)), ["fx2-none-2<1"]);
   });
 });
 
