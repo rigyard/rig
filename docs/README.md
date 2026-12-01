@@ -10,7 +10,6 @@ To use rig, read [the rig guide](guide/README.md), [the CLI and repository refer
 |---|---|---|
 | [design/rig-v1-concept.md](design/rig-v1-concept.md) | v1 concept, current | Assumptions for review (Z1 to Z12, P1 to P6), the five nouns and four operations, domains and steps, artifacts, four layers, vendored versus ported content, why seeding is deterministic, roadmap, trade-off register. |
 | [design/rig-v1-first-seed.md](design/rig-v1-first-seed.md) | v1 design, current | Config repo layout after the first seed, the `craft` install layout per harness, the pack and lock data shape, the first end-to-end test, the maintainer flow on a new upstream commit, the type sketch and module map, the synthesis decision, prototype evidence. |
-| [design/evals.md](design/evals.md) | Evals design | Arms, validity gates, the decision rule, metrics, tasks and phases of the rig evals. Appendix G says how to run a trial. |
 | [design/rig-feedback-loop.md](design/rig-feedback-loop.md) | v1 design, proposed | The agent records friction with the stack in a local log, and at the end of a task proposes GitHub issues or comments on duplicates, with the user's approval. Log schema, triggers, dedup, issue contract, failure modes, delivery and measurement. |
 | [archive/rig-design-draft.md](archive/rig-design-draft.md) | v0 draft design (v4), history | Composition and pack scope, core, providers, model table, router and step-slots, product pack, safe seeding and checks, frame, observability and self-feedback, commands and six v0 slices, findings table. |
 | [design/rig-architecture.md](design/rig-architecture.md) | v0 architecture, implemented. Pipeline, gate, journal and scope sections stay valid for v1 | CLI usage and three traced cases, config and state schemas, file ownership, type sketch, module map and boundary test, pipeline, read-set placement, cells and adopt, journal and recovery, gate, scope, `/craft`, rationale, scored assumptions. |
@@ -68,6 +67,6 @@ The v1 concept supersedes 0007 to 0010 (workflow providers, step-slots, the rout
 | [0024](decisions/0024-measure-per-turn-context-hook-first.md) | Accepted | Measure a per-turn context hook first, decide on disabling it later on data. |
 | [0025](decisions/0025-typescript-native-type-stripping.md) | Accepted | TypeScript through Node native type stripping, a strict tsc ratchet in CI, no runtime dependencies. |
 | [0026](decisions/0026-product-pack-in-v0.md) | Accepted | The product pack (`/oh`) is back in v0. |
-| [0027](decisions/0027-antigravity-harness-and-eval-framework.md) | Accepted. Evaluation framework superseded by the current evals | Antigravity harness support, subprocess git isolation, evidence ledger, and automated evaluation framework. |
+| [0027](decisions/0027-antigravity-harness-and-eval-framework.md) | Accepted. The evaluation framework was removed from main on 2026-11-30 and lives on the `evals` branch | Antigravity harness support, subprocess git isolation, evidence ledger, and automated evaluation framework. |
 
 "Accepted" means the user stated or agreed to the decision. "Proposed" means the design work recommends it and the user has not confirmed it.

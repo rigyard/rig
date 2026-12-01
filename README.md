@@ -39,5 +39,5 @@ The agent runs `rig doctor` and `rig plan`, explains the diff, and runs `rig app
 - [The rig guide](./docs/guide/README.md) walks through setup, the gate, packs, `/craft`, hooks, models, and overlays.
 - [CLI and repository reference](./docs/reference.md) holds domains, hooks, commands, harness paths, shipped packs, and safety checks.
 - [What rig writes per harness](./docs/harnesses.md) lists every path rig touches and every path it refuses to write.
-- [Design, ADRs, and architecture](./docs/README.md) and [evaluations](./evals/README.md) document how rig is built and tested. [The evals design](./docs/design/evals.md) says how an eval runs and how a verdict is reached.
+- [Design, ADRs, and architecture](./docs/README.md) document how rig is built and tested.
 - [Contributing](./CONTRIBUTING.md), [Security](./SECURITY.md), [MIT License](./LICENSE), and [Third-party notices](./NOTICE.md).

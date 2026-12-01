@@ -20,9 +20,6 @@ jobs:
         node: ["22.18.0", 22, 24, 26]
     steps:
       - uses: actions/checkout@v7
-        with:
-          # test/evals-ledger.test.ts compares every git version of evals/ledger.jsonl. A depth-1 checkout has one.
-          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
@@ -38,9 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          # test/evals-ledger.test.ts compares every git version of evals/ledger.jsonl. A depth-1 checkout has one.
-          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24

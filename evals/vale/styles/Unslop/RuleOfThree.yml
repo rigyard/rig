@@ -1,7 +1,0 @@
-extends: existence
-message: "Three adjectives in a row: '%s'."
-level: suggestion
-ignorecase: true
-nonword: true
-tokens:
-  - '\b[a-z-]+(?:ive|ful|ous|ent|ant|ble|ple|ic|al|less|ary)\s*,\s*[a-z-]+(?:ive|ful|ous|ent|ant|ble|ple|ic|al|less|ary)\s*,?\s+and\s+[a-z-]+(?:ive|ful|ous|ent|ant|ble|ple|ic|al|less|ary)\b'
