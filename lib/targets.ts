@@ -145,7 +145,7 @@ function applyHide(ctx: any, unit: Unit, dir: string | null, files: Map<string, 
 
 /**
  * A skill file whose links into the upstream mode skill folder point at the files that `mode.adopt` installs under the mode skill.
- * The bytes stay the same when no link changes. Runs for every harness, so each copy of a skill reads the same links.
+ * The bytes stay the same when no link changes.
  */
 function adoptedLinksOf(ctx: any, unit: Unit, rel: string, bytes: Uint8Array): Uint8Array {
   const adopt = ctx.world.packs?.get(packOf(unit))?.manifest.mode?.adopt;

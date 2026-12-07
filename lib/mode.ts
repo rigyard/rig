@@ -107,7 +107,7 @@ export function adopted(pack: Pack): { install: string; from: string; key: strin
 /**
  * `text` of the pack file `from` with each relative Markdown link that points at a file `mode.adopt` claims retargeted to where
  * rig installs it: the same file in the mode skill `hubSkill`, as a path relative to `at`, the installed path of `text`
- * under the skill dir. A link to anything else, or into the mode folder with no adopt claim, stays, so the links gate sees it.
+ * under the skill dir. A link to anything else, or into the mode folder with no adopt claim, stays.
  */
 export function adoptedLinks(text: string, o: { adopt: Record<string, { from: string }> | undefined; hubSkill: string; from: string; at: string }): string {
   const claims = Object.entries(o.adopt ?? {});

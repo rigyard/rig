@@ -1,5 +1,3 @@
-// Markdown link scanning shared by the links gate (lib/gate/links.ts) and the render step that retargets links into the mode skill (lib/mode.ts).
-
 /** Blank fenced blocks and code spans with spaces, so a link inside code is not seen and line numbers stay. */
 export function prose(text: string) {
   const blank = (s: string) => s.replace(/[^\n]/g, " ");
