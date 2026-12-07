@@ -13,7 +13,7 @@ import { absentLine, delivery, manifests, marketplaceOf, packOf, pluginDir, plug
 import type { Delivery, Plugin } from "./targets/scope.ts";
 import { renderModelSurfaces } from "./targets/models-render.ts";
 import type { AgentKeys } from "./targets/models-render.ts";
-import { insertAnchor, modeFiles } from "./mode.ts";
+import { adoptedLinks, insertAnchor, modeFiles } from "./mode.ts";
 import type { Mode, UnitRef } from "./mode.ts";
 
 import type { World } from "./world.ts";
@@ -38,6 +38,7 @@ export type { Delivery } from "./targets/scope.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const lossless = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const FILE_MODE = 0o644;
 /** The one reserved token of the core alias template `commands/alias.md` (rig-architecture.md section 2.3): the alias's target. */
 const ALIAS_NAME = "target";
@@ -144,6 +145,23 @@ function applyHide(ctx: any, unit: Unit, dir: string | null, files: Map<string, 
 }
 
 /**
+ * A skill file whose links into the upstream mode skill folder point at the files that `mode.adopt` installs under the mode skill.
+ * The bytes stay the same when no link changes.
+ */
+function adoptedLinksOf(ctx: any, unit: Unit, rel: string, bytes: Uint8Array): Uint8Array {
+  const adopt = ctx.world.packs?.get(packOf(unit))?.manifest.mode?.adopt;
+  if (!adopt) return bytes;
+  let text: string;
+  try {
+    text = lossless.decode(bytes);
+  } catch {
+    return bytes;
+  }
+  const out = adoptedLinks(text, { adopt, hubSkill: ctx.hubSkill, from: `skills/${unit.name}/${rel}`, at: `${unit.name}/${rel}` });
+  return out === text ? bytes : encoder.encode(out);
+}
+
+/**
  * The files of one skill copy in one dir. Terms resolve by the dir's format owner. A machine copy of a vendored
  * leaf gets the adapter anchor (design D5). Hide controls come from every harness that reads the dir.
  * @returns {{files: {path: string, mode: number, bytes: Uint8Array}[], errors: RigError[]}}
@@ -158,7 +176,7 @@ function skillCopy(ctx, unit, dir, owner, hidden) {
     const src = unit.files.get(rel);
     const r = substituteBytes(src.bytes, ctx.terms, owner);
     for (const e of r.errors) errors.push(termError(e, unit, rel));
-    files.set(rel, { mode: src.mode, bytes: r.bytes });
+    files.set(rel, { mode: src.mode, bytes: ctx.hubSkill && rel.endsWith(".md") ? adoptedLinksOf(ctx, unit, rel, r.bytes) : r.bytes });
   }
   const skill = files.get("SKILL.md");
   if (dir !== null && skill && vendored(ctx, unit)) {

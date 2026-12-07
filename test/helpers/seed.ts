@@ -8,7 +8,7 @@ import { cpSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync }
 import { tmpdir } from "node:os";
 import { join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stripAnchor } from "../../lib/mode.ts";
+import { adoptedLinks, stripAnchor } from "../../lib/mode.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const BIN = join(ROOT, "bin/rig.ts");
@@ -142,17 +142,19 @@ function withHideKeys(source: string, readers: Target[]) {
 
 /**
  * A8: the hub, the playbooks and bugbot-triage.md equal their pack files, and each vendored leaf copy equals the pack
- * leaf plus the hide keys of its readers and the anchor block. Returns the number of leaf copies checked.
+ * leaf plus the hide keys of its readers and the anchor block, with the links into the upstream mode folder retargeted
+ * per `mode.adopt` of its pack (a .md file only). Returns the number of leaf copies checked.
  */
 export function assertByteIdentity(home: string, root: string, targets: Target[], hubPack: string) {
   const lock = json(join(root, "rig.lock.json"));
   const mode = join(root, `packs/${hubPack}/skills/poteto-mode`);
-  const vendoredLeaves = new Map<string, string>();
+  const vendoredLeaves = new Map<string, {dir: string, adopt: Record<string, {from: string}> | undefined}>();
   for (const [pack, entry] of Object.entries(lock.packs) as [string, {paths: string[]}][]) {
     if (entry.paths.length === 0) continue;
     const skills = join(root, `packs/${pack}/skills`);
     if (!existsSync(skills)) continue;
-    for (const name of readdirSync(skills)) if (name !== "poteto-mode" && existsSync(join(skills, name, "SKILL.md"))) vendoredLeaves.set(name, join(skills, name));
+    const adopt = json(join(root, `packs/${pack}/pack.json`)).mode?.adopt;
+    for (const name of readdirSync(skills)) if (name !== "poteto-mode" && existsSync(join(skills, name, "SKILL.md"))) vendoredLeaves.set(name, { dir: join(skills, name), adopt });
   }
   let leaves = 0;
   const dirs = [...new Set(targets.flatMap((t) => skillDirs(home, t)))];
@@ -166,14 +168,18 @@ export function assertByteIdentity(home: string, root: string, targets: Target[]
     const readers = readersOf(targets, d);
     const sidecars = readers.filter((t) => t.hide?.method === "sidecar").map((t) => t.hide!.file!);
     for (const name of skillsIn(home, d)) {
-      const src = vendoredLeaves.get(name);
-      if (!src) continue;
+      const leaf = vendoredLeaves.get(name);
+      if (!leaf) continue;
+      const src = leaf.dir;
+      const retargeted = (f: string) => adoptedLinks(text(join(src, f)), { adopt: leaf.adopt, hubSkill: "craft", from: `skills/${name}/${f}`, at: `${name}/${f}` });
       const copy = walk(join(base, name)).filter((f) => !sidecars.includes(f) || existsSync(join(src, f)));
       assert.deepEqual(copy, walk(src), `${d}/${name} holds the pack files`);
       for (const f of copy) {
-        if (f !== "SKILL.md") assert.deepEqual(readFileSync(join(base, name, f)), readFileSync(join(src, f)), `${d}/${name}/${f}`);
+        if (f === "SKILL.md") continue;
+        const want = f.endsWith(".md") ? Buffer.from(retargeted(f)) : readFileSync(join(src, f));
+        assert.deepEqual(readFileSync(join(base, name, f)), want, `${d}/${name}/${f}`);
       }
-      assert.equal(stripAnchor(text(join(base, name, "SKILL.md"))), withHideKeys(text(join(src, "SKILL.md")), readers), `${d}/${name}/SKILL.md`);
+      assert.equal(stripAnchor(text(join(base, name, "SKILL.md"))), withHideKeys(retargeted("SKILL.md"), readers), `${d}/${name}/SKILL.md`);
       leaves++;
     }
   }

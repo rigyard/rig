@@ -2,6 +2,7 @@
 import { posix } from "node:path";
 import { decode } from "./ctx.ts";
 import { visible } from "./text.ts";
+import { LINK, prose, relativePath } from "../md-links.ts";
 import type { Rendered } from "./ctx.ts";
 import type { TargetRecord } from "../world.ts";
 
@@ -15,40 +16,6 @@ function harnessOf(ctx: LinksCtx, path: string) {
   const byRoot = records.find((t) => typeof t.root === "string" && under(t.root, path));
   if (byRoot) return byRoot.name;
   return records.find((t) => (t.reads?.skills ?? []).some((d: {path: string, writable: boolean}) => d.writable && under(d.path, path)))?.name ?? "";
-}
-
-/** Blank fenced blocks and code spans with spaces, so a link inside code is not seen and line numbers stay. */
-function prose(text: string) {
-  const blank = (s: string) => s.replace(/[^\n]/g, " ");
-  const out = [];
-  let fence: string | null = null;
-  for (const line of text.split("\n")) {
-    const m = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (fence) {
-      if (m && m[1][0] === fence[0] && m[1].length >= fence.length && line.trim() === m[1]) fence = null;
-      out.push(blank(line));
-    } else if (m) {
-      fence = m[1];
-      out.push(blank(line));
-    } else {
-      out.push(line);
-    }
-  }
-  return out.join("\n").replace(/(`+)[\s\S]*?\1/g, blank);
-}
-
-const LINK = /\]\(\s*(<[^>\n]*>|[^\s)]*)(?:\s+["'(][^)\n]*)?\)/g;
-
-/** The path part of a link target, or null when the target is not a relative path. */
-function relativePath(raw: string) {
-  const t = raw.replace(/^<|>$/g, "").replace(/[#?].*$/, "");
-  if (t === "" || /^[a-z][a-z0-9+.-]*:/i.test(t) || /^[/~]/.test(t)) return null;
-  if (!t.includes("/") && !/\.[a-z0-9]+$/i.test(t)) return null;
-  try {
-    return decodeURIComponent(t);
-  } catch {
-    return t;
-  }
 }
 
 export function runLinks(input: object) {
