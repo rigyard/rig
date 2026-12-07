@@ -124,6 +124,73 @@ describe("adopted files", () => {
   });
 });
 
+describe("links into the upstream mode folder", () => {
+  const PROBE = "skills/design-probe";
+  const probeFiles = (files: Record<string, string>) => built({ files: Object.fromEntries(Object.entries(files).map(([rel, t]) => [`${PROBE}/${rel}`, t])) });
+  const copies = (b: Built, rel: string) => {
+    const paths = b.paths.filter((p) => p.endsWith(`/design-probe/${rel}`));
+    assert.ok(paths.length > 0, `no design-probe copy of ${rel}`);
+    return paths.map((p) => ({ dir: p.slice(0, -`/design-probe/${rel}`.length), text: b.text(p) }));
+  };
+  const linkFindings = (b: Built) => b.findings.filter((f: Finding) => f.check === "links");
+
+  test("a link that mode.adopt claims is retargeted to the mode skill in every copy, and the links gate passes", () => {
+    const b = probeFiles({
+      "references/hub.md": [
+        "[hub](../../poteto-mode/SKILL.md#top) [play](../../poteto-mode/playbooks/bug-fix.md?x=1)",
+        "[folder](../../poteto-mode/playbooks/) [angle](<../../poteto-mode/references/bugbot-triage.md>)",
+        "[title](../../poteto-mode/playbooks/bug-fix.md \"Bug fix\") [multi\nline](../../poteto-mode/playbooks/bug-fix.md)",
+        "",
+      ].join("\n"),
+    });
+    assert.deepEqual(b.errors, []);
+    const all = copies(b, "references/hub.md");
+    assert.ok(all.length > 1, "more than one harness dir");
+    for (const { dir, text } of all) {
+      assert.equal(text, [
+        "[hub](../../craft/hub.md#top) [play](../../craft/playbooks/bug-fix.md?x=1)",
+        "[folder](../../craft/playbooks/) [angle](<../../craft/references/bugbot-triage.md>)",
+        "[title](../../craft/playbooks/bug-fix.md \"Bug fix\") [multi\nline](../../craft/playbooks/bug-fix.md)",
+        "",
+      ].join("\n"), dir);
+      assert.ok(b.has(`${dir}/craft/hub.md`) && b.has(`${dir}/craft/playbooks/bug-fix.md`), `${dir}: the retargeted links are planned`);
+    }
+    assert.deepEqual(linkFindings(b), []);
+  });
+
+  test("a link from SKILL.md resolves from the skill dir, not from references/", () => {
+    const b = probeFiles({ "SKILL.md": "---\nname: design-probe\ndescription: Fixture.\n---\n\nSee [the eval](../poteto-mode/playbooks/bug-fix.md).\n" });
+    for (const { text } of copies(b, "SKILL.md")) assert.match(text, /^See \[the eval\]\(\.\.\/craft\/playbooks\/bug-fix\.md\)\.$/m);
+    assert.deepEqual(linkFindings(b), []);
+  });
+
+  test("a link into the mode folder that mode.adopt does not claim stays, and the links gate blocks it", () => {
+    const source = "[script](../../poteto-mode/scripts/run.sh) and [mapped](../../poteto-mode/SKILL.md)\n";
+    const b = probeFiles({ "references/hub.md": source });
+    for (const { text } of copies(b, "references/hub.md")) assert.equal(text, "[script](../../poteto-mode/scripts/run.sh) and [mapped](../../craft/hub.md)\n");
+    const evidence = linkFindings(b).map((f: Finding) => f.evidence);
+    assert.ok(evidence.length > 0);
+    for (const e of evidence) assert.match(e, /^link to \.\.\/\.\.\/poteto-mode\/scripts\/run\.sh at line 1 resolves to .*\/poteto-mode\/scripts\/run\.sh, which rig does not plan$/);
+    assert.ok(linkFindings(b).every((f: Finding) => f.severity === "block"));
+  });
+
+  test("a file with no link into the mode folder renders with the bytes of its source", () => {
+    const source = [
+      "# Notes", "",
+      "[sibling](../architect/SKILL.md) [web](https://example.com/poteto-mode/SKILL.md) [local](notes-poteto-mode/SKILL.md)",
+      "[abs](/poteto-mode/SKILL.md) [anchor](#poteto-mode) poteto-mode/playbooks/bug-fix.md",
+      "`[code](../../poteto-mode/SKILL.md)`", "```", "[fenced](../../poteto-mode/playbooks/bug-fix.md)", "```", "",
+    ].join("\n");
+    const b = probeFiles({ "references/notes.md": source });
+    for (const { dir, text } of copies(b, "references/notes.md")) assert.equal(text, source, dir);
+  });
+
+  test("a file that is not Markdown keeps its bytes", () => {
+    const source = "[hub](../../poteto-mode/SKILL.md)\n";
+    for (const { dir, text } of copies(probeFiles({ "references/hub.txt": source }), "references/hub.txt")) assert.equal(text, source, dir);
+  });
+});
+
 describe("fills, hooks, triggers and artifacts", () => {
   test("{{skill:...}} resolves to a link relative to each craft copy, per harness dir", () => {
     const b = built();

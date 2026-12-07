@@ -1,5 +1,7 @@
 // Owns the mode skill data, its compile and its render. Pure: reads nothing from disk.
 
+import { posix } from "node:path";
+import { retargetLinks } from "./md-links.ts";
 import type { RigError, Unit } from "./stack.ts";
 import type { World } from "./world.ts";
 
@@ -100,6 +102,25 @@ export function adopted(pack: Pack): { install: string; from: string; key: strin
     }
   }
   return out;
+}
+
+/**
+ * `text` of the pack file `from` with each relative Markdown link that points at a file `mode.adopt` claims retargeted to where
+ * rig installs it: the same file in the mode skill `hubSkill`, as a path relative to `at`, the installed path of `text`
+ * under the skill dir. A link to anything else, or into the mode folder with no adopt claim, stays, so the links gate sees it.
+ */
+export function adoptedLinks(text: string, o: { adopt: Record<string, { from: string }> | undefined; hubSkill: string; from: string; at: string }): string {
+  const claims = Object.entries(o.adopt ?? {});
+  if (claims.length === 0) return text;
+  return retargetLinks(text, (path) => {
+    const target = posix.join(posix.dirname(o.from), path);
+    for (const [install, { from }] of claims) {
+      const rest = from.endsWith("/") ? (target === from.slice(0, -1) ? "" : target.startsWith(from) ? target.slice(from.length) : null) : target === from ? "" : null;
+      if (rest === null) continue;
+      return posix.relative(posix.dirname(o.at), posix.join(o.hubSkill, install, rest)) + (path.endsWith("/") ? "/" : "");
+    }
+    return null;
+  });
 }
 
 /** Pure. compose calls it after disable and replace. Errors: E_MODE_REF, E_FILL_UNKNOWN, E_ARTIFACT_DANGLING, E_CLASH, E_PLAYBOOK_UNLABELED. */
