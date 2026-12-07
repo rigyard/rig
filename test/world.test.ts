@@ -190,7 +190,7 @@ describe("overlay merge adds only", () => {
       assert.equal(w.packs.get("mine").root, "overlay");
       assert.deepEqual(w.config.fill, { "eng:ground": "mine/notes" });
       assert.deepEqual(w.config.private_terms, ["acme-internal"]);
-      assert.deepEqual(w.tiers.tiers.strong, { antigravity: "pro", claude: "opus", codex: "gpt-6.1-sol", cursor: "claude-opus-5-5", omp: "google-antigravity/claude-opus-5-5", acme: "<provider>/<model-a>" });
+      assert.deepEqual(w.tiers.tiers.strong, { antigravity: "pro", claude: "opus", codex: "gpt-6.1-sol", cursor: "claude-opus-5-5", omp: "opencode-go/glm-5.3", acme: "<provider>/<model-a>" });
       assert.equal(w.roots.overlay, fx.path(".config/rig"));
     }));
   test("adds a scope choice to a repo pack entry that has none", () =>

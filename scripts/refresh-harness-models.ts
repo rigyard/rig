@@ -12,12 +12,15 @@ import { fileURLToPath } from "node:url";
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), "..", "test", "fixtures", "harness-models", "listed.json");
 /** The omp providers whose models tiers.json may name. */
-const OMP_PROVIDERS = ["google-antigravity", "openai-codex"];
+const OMP_PROVIDERS = ["openai-codex", "opencode-go"];
 
 const run = (cmd: string, args: string[]): string => execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 const first = (text: string): string => text.trim().split("\n")[0].trim();
 /** The efforts that every model of the list supports, in the order of the first model. */
 const common = (rows: string[][]): string[] => (rows[0] ?? []).filter((e) => rows.every((r) => r.includes(e)));
+const EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"];
+/** The efforts that at least one model supports. omp clamps a thinking level to the model it runs, so one model that lacks a rung does not make the rung invalid. */
+const union = (rows: string[][]): string[] => EFFORTS.filter((e) => rows.some((r) => r.includes(e)));
 
 type Cursor = { source: string; ids: string[] };
 type Listed = { source: string; ids: string[]; efforts: string[] };
@@ -53,7 +56,7 @@ function omp(): Listed {
     ids.push(`${provider}/${row[1]}`);
     if (row[2] !== "-") efforts.push(row[2].split(","));
   }
-  return { source: `omp models (${OMP_PROVIDERS.join(" and ")} providers), ${first(run("omp", ["--version"])).replace(/^omp\//, "")}`, ids, efforts: common(efforts) };
+  return { source: `omp models (${OMP_PROVIDERS.join(", ")} providers), ${first(run("omp", ["--version"])).replace(/^omp\//, "")}`, ids, efforts: union(efforts) };
 }
 
 const out = {

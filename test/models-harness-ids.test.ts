@@ -111,8 +111,8 @@ describe("harness model ids", () => {
     assert.deepEqual(codex.get("hardest tasks"), ["gpt-6.1-sol high"], "the shipped table names no xhigh");
     assert.deepEqual(codex.get("swarm workers"), ["gpt-6.1-terra high"]);
     const omp = roleTokens(s.read(TABLES.omp));
-    assert.deepEqual(omp.get("hardest tasks"), ["google-antigravity/claude-opus-5-5:high"]);
-    assert.deepEqual(omp.get("swarm workers"), ["google-antigravity/gemini-3.8-flash:high"]);
+    assert.deepEqual(omp.get("hardest tasks"), ["opencode-go/glm-5.3:high"]);
+    assert.deepEqual(omp.get("swarm workers"), ["opencode-go/glm-5.3-flash:high"]);
   });
 
   test("rig models set renders into the new tables and a second apply changes nothing", (t) => {
