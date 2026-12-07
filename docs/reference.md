@@ -58,7 +58,7 @@ Read [SECURITY.md](../SECURITY.md) for vulnerability reporting and threat-model 
 | Path | Content |
 |---|---|
 | `packs/core` | Sealed core: `frame.md`, alias template, `terms.json`, `domains.json`, `craft` shell, `engineering-research`, and `rig-agent` / `rig-janitor`. |
-| `packs/pstack`, `packs/cursor-team-kit`, `packs/cli-for-agent` | Engineering workflow (`pstack` hub and 22 playbooks at `b7b93c3`) plus `deslop`, `control-cli`, `control-ui`, and `cli-for-agents` (`2776ddd`) from `https://github.com/cursor/plugins`. |
+| `packs/pstack`, `packs/cursor-team-kit`, `packs/cli-for-agent` | Engineering workflow (`pstack` hub and 22 playbooks at `b87eb86`) plus `deslop`, `control-cli`, `control-ui`, and `cli-for-agents` (`2776ddd`) from `https://github.com/cursor/plugins`. |
 | `packs/product` | Product discovery skill `office-hours`, ported from `gstack` under MIT ([packs/product/NOTICE.md](../packs/product/NOTICE.md)). |
 | `targets/` | One JSON target record per harness (`claude`, `codex`, `omp`, `cursor`, `antigravity`). |
 | `models/` | `roles.json` maps roles to four tiers; `tiers.json` maps each tier per harness. |

@@ -27,7 +27,7 @@
 .agents/skills/craft/playbooks/autopilot-stack.md	644	3dc6961df12a74a917571c21de482b42939b728cb4879d1852c51fd9fbabd152
 .agents/skills/craft/playbooks/babysit.md	644	06fed1fa997c8899d7365fb0f21c0177084fcb8d0561841d2eca753660f63a85
 .agents/skills/craft/playbooks/bug-fix.md	644	eef68686ea0128d36979c39ce88f5cd5c248eb4e58f1ca3229692b9902961170
-.agents/skills/craft/playbooks/eval.md	644	369bfda8bf305fb57bf4cabada7862c41dc21f1dc0ad7993cfcd29d0a4d99a68
+.agents/skills/craft/playbooks/eval.md	644	196940939bf05151705705e333ef73e12beabe8c362f4a4593aa69fe6705cb9f
 .agents/skills/craft/playbooks/feature.md	644	beb7b527049eab12052deac8a32e6ee7f6cf26e7ebffb3c3f5d6cead1ec7df7e
 .agents/skills/craft/playbooks/hillclimb.md	644	a1d71e026d648991646533539939641f33508d5a02340f5041482ddd58116216
 .agents/skills/craft/playbooks/investigation.md	644	1009fdb6596a9c06cb93e224ec86bfb60226f2c603474c968a4f2c2983e96a69
@@ -77,6 +77,8 @@
 .agents/skills/maintain-verification-skill/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .agents/skills/no-comments/SKILL.md	644	6e0373bf046a6f7ff96439e604f87a2152da0c3878add6bc450564d3cf2afc6e
 .agents/skills/no-comments/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
+.agents/skills/no-prose/SKILL.md	644	f8e0e086abd14d7209268d7603751c11917aa6891462c68d39253745c362d1a0
+.agents/skills/no-prose/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .agents/skills/office-hours/SKILL.md	644	d935f98d7db3e6c21f58ce363d859eebf52bb5a51288e391edfa9a021dfcc38c
 .agents/skills/office-hours/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .agents/skills/office-hours/references/builder-brainstorm.md	644	6b287264f8bd2225f447d3fd144448733e137e3d18c9c493fc94c5e2c3afa55b
@@ -180,7 +182,7 @@
 .claude/skills/craft/playbooks/autopilot-stack.md	644	3dc6961df12a74a917571c21de482b42939b728cb4879d1852c51fd9fbabd152
 .claude/skills/craft/playbooks/babysit.md	644	06fed1fa997c8899d7365fb0f21c0177084fcb8d0561841d2eca753660f63a85
 .claude/skills/craft/playbooks/bug-fix.md	644	eef68686ea0128d36979c39ce88f5cd5c248eb4e58f1ca3229692b9902961170
-.claude/skills/craft/playbooks/eval.md	644	369bfda8bf305fb57bf4cabada7862c41dc21f1dc0ad7993cfcd29d0a4d99a68
+.claude/skills/craft/playbooks/eval.md	644	196940939bf05151705705e333ef73e12beabe8c362f4a4593aa69fe6705cb9f
 .claude/skills/craft/playbooks/feature.md	644	beb7b527049eab12052deac8a32e6ee7f6cf26e7ebffb3c3f5d6cead1ec7df7e
 .claude/skills/craft/playbooks/hillclimb.md	644	a1d71e026d648991646533539939641f33508d5a02340f5041482ddd58116216
 .claude/skills/craft/playbooks/investigation.md	644	1009fdb6596a9c06cb93e224ec86bfb60226f2c603474c968a4f2c2983e96a69
@@ -196,7 +198,7 @@
 .claude/skills/craft/playbooks/trace-forensics.md	644	a2d5e20b544835755407b9bdd945e2b595d2e5f826b44c438cbadf92e7efd797
 .claude/skills/craft/playbooks/visual-parity.md	644	950ca51999a6454c98eee6bcbc3d1bbe501a4e3a5d5439b6f6ddc378991b256c
 .claude/skills/craft/playbooks/worktree-cleanup.md	644	2d4d3dcc9e4ddff4770c5f2a254c7915e6bbed968861cfa0c3c45bd04f99b3a5
-.claude/skills/craft/references/adapter.md	644	ac16d0d7aeb88805e1d294da199919638e1d64e76b339bfdd674a8b0c115217b
+.claude/skills/craft/references/adapter.md	644	63c8e7dd34671c38662e641285e042a0082edd88524959a83eaa11000a16b9f8
 .claude/skills/craft/references/bugbot-triage.md	644	b2d146c770d8d3593e1ef3d77b668039b8e1f78093ea1a86f1d45d7f99614309
 .claude/skills/craft/references/business.md	644	fc05fe97adbde1fcfaf976d243e992fced99fb5a321b621af5d5745e500d9d1b
 .claude/skills/craft/references/engineering.md	644	28440d0ee948f99a65a54c9d2c1feb850bd42caeb906a0158b6eb88a03456601
@@ -218,6 +220,7 @@
 .claude/skills/maintain-formal-verification-skill/SKILL.md	644	f61d54bd19815feb2d16e47543d56d45319dd957264e24817f6eced6a1b39cc6
 .claude/skills/maintain-verification-skill/SKILL.md	644	d0a5c1ecdbaddfd74c55efa8ee3928fd3fec2408bfa229f79a5168303cd1e78f
 .claude/skills/no-comments/SKILL.md	644	3b54882adf1d028af76fa8466468788d41ec2e9412fda59662dd6b6c1a7ac17d
+.claude/skills/no-prose/SKILL.md	644	394e3135fb1b241c715778c1867a066959f794fb3ec843883f4e88d2fbc63694
 .claude/skills/office-hours/SKILL.md	644	081f95647be65095f609d28bac29156e29c3151ebe8bda2eec108c8bd6158f19
 .claude/skills/office-hours/references/builder-brainstorm.md	644	6b287264f8bd2225f447d3fd144448733e137e3d18c9c493fc94c5e2c3afa55b
 .claude/skills/office-hours/references/design-doc.md	644	62e00d8b25bf156ef79a267ca1f5a7a5b4c8854c8b0976ea97c0d94f2fc20eb4

@@ -57,7 +57,7 @@
     },
     "pstack": {
       "repo": "https://github.com/cursor/plugins",
-      "sha": "b7b93c36be9bcc36a74db438e0fd385d660bc559",
+      "sha": "b87eb865a58305cf57ce461ee02dec56ce4166bd",
       "root": "pstack",
       "paths": [
         "."
@@ -77,7 +77,7 @@
         "skills/statechart"
       ],
       "license": "MIT",
-      "tree": "sha256:290f12f6133226dd852612b066bf30a984c337dc705c24f374df80a68e8bf592",
+      "tree": "sha256:a055f17c5ab18dc643c9f0376f384e26b16595b92390ab32c7d95c15ebfadb8d",
       "port": {
         "paths": [
           "docs/harness/claude-code.md"

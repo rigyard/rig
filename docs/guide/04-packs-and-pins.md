@@ -12,7 +12,7 @@ A pack lives under `packs/<name>/` with units grouped by directory: `skills/<nam
 
 | Pack | Source | Contents |
 |---|---|---|
-| `pstack` | `pstack/` of `https://github.com/cursor/plugins` at `b7b93c3` | 53 engineering skills, plus the `/craft` hub and 22 playbooks |
+| `pstack` | `pstack/` of `https://github.com/cursor/plugins` at `b87eb86` | 54 engineering skills, plus the `/craft` hub and 22 playbooks |
 | `cursor-team-kit` | `cursor-team-kit/` of `cursor/plugins` at `2776ddd` | `deslop`, `control-cli`, and `control-ui` |
 | `cli-for-agent` | `cli-for-agent/` of `cursor/plugins` at `2776ddd` | `cli-for-agents` |
 | `product` | Port of `gstack` `office-hours` (`b244e6d`, pinned `306ff23`) | Product discovery workflow (`office-hours` MIT) |

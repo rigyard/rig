@@ -11,7 +11,7 @@ Preview changes with `rig plan`, apply them as one transaction with `rig apply`,
 create  owned  claude  ~/.claude/rules/rig-frame.md                                                              core/rig-frame
 create  block  codex   ~/.codex/AGENTS.md                                                                        core/rig-frame
 ...
-279 changes, 0 blocks
+282 changes, 0 blocks
 ```
 
 Run `rig apply` to execute the verified plan. Pre-existing unmanaged files with matching bytes are adopted; managed block markers (`<!-- rig:frame:start -->` / `<!-- rig:frame:end -->`) keep surrounding user lines intact and back up the prior bytes under `~/.local/state/rig/backups/<run-id>/`:
@@ -20,8 +20,8 @@ Run `rig apply` to execute the verified plan. Pre-existing unmanaged files with 
 ...
 update  block  codex   ~/.codex/AGENTS.md                                                                        core/rig-frame
 ...
-279 changes, 0 blocks
-run 20261105T204938.618Z-1: 279 ops applied
+282 changes, 0 blocks
+run 20261105T204938.618Z-1: 282 ops applied
 ```
 
 Re-running `rig apply` prints `0 changes, 0 blocks` with no journal write.

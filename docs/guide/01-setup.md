@@ -61,8 +61,8 @@ rig plan: E_OVERLAY_CONFLICT ~/.config/rig/rig.json: harnesses[0]: the repo alre
 `rig doctor` reads your environment without writing any files. On a fresh `HOME`:
 
 ```text
-info  drift    279 changes pending; rig plan lists them
-info  evidence untested 60, helps 0, no-effect 0, hurts 0, safety 0 (no evidence.json)
+info  drift    282 changes pending; rig plan lists them
+info  evidence untested 61, helps 0, no-effect 0, hurts 0, safety 0 (no evidence.json)
 0 errors, 0 warnings
 ```
 

@@ -37,7 +37,7 @@ For Codex, omp, Cursor, and Antigravity, commit the printed project skill direct
 
 ```text
 info  drift    managed files match installed.json and the render
-info  evidence untested 60, helps 0, no-effect 0, hurts 0, safety 0 (no evidence.json)
+info  evidence untested 61, helps 0, no-effect 0, hurts 0, safety 0 (no evidence.json)
 ```
 
 Next: [Run multi-step work with /craft](./06-craft.md).
