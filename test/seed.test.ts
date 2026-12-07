@@ -25,8 +25,8 @@ const UPSTREAM = {
   "pstack/skills/poteto-mode/playbooks/bug-fix.md": "# Bug fix\n\n1. Reproduce the failure.\n2. Triage review threads per `../references/bugbot-triage.md`.\n",
   "pstack/skills/poteto-mode/references/bugbot-triage.md": "# Triage\n\nFix, dismiss or ask.\n",
   "pstack/skills/poteto-mode/scripts/watch.sh": { content: "#!/bin/sh\necho watch\n", mode: 0o755 },
-  "pstack/skills/architect/SKILL.md": leaf("architect", "# Architect\n\nScreen candidates per [the red flags](references/red-flags.md).\n"),
-  "pstack/skills/architect/references/red-flags.md": "# Red flags\n\nShallow modules.\n",
+  "pstack/skills/architect/SKILL.md": leaf("architect", "# Architect\n\nScreen candidates per [the red flags](references/red-flags.md). Fix a defect per [the playbook](../poteto-mode/playbooks/bug-fix.md).\n"),
+  "pstack/skills/architect/references/red-flags.md": "# Red flags\n\nShallow modules. Triage per [the guide](../../poteto-mode/references/bugbot-triage.md).\n",
 };
 const MODE = {
   adopt: {

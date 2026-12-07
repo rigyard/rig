@@ -38,6 +38,7 @@ export type { Delivery } from "./targets/scope.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const lossless = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const FILE_MODE = 0o644;
 /** The one reserved token of the core alias template `commands/alias.md` (rig-architecture.md section 2.3): the alias's target. */
 const ALIAS_NAME = "target";
@@ -150,7 +151,12 @@ function applyHide(ctx: any, unit: Unit, dir: string | null, files: Map<string, 
 function adoptedLinksOf(ctx: any, unit: Unit, rel: string, bytes: Uint8Array): Uint8Array {
   const adopt = ctx.world.packs?.get(packOf(unit))?.manifest.mode?.adopt;
   if (!adopt) return bytes;
-  const text = decoder.decode(bytes);
+  let text: string;
+  try {
+    text = lossless.decode(bytes);
+  } catch {
+    return bytes;
+  }
   const out = adoptedLinks(text, { adopt, hubSkill: ctx.hubSkill, from: `skills/${unit.name}/${rel}`, at: `${unit.name}/${rel}` });
   return out === text ? bytes : encoder.encode(out);
 }

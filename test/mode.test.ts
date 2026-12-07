@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compose } from "../lib/stack.ts";
@@ -25,19 +25,21 @@ type Spec = Parameters<typeof craftFixture>[0];
 type Built = ReturnType<typeof built>;
 type Finding = ReturnType<typeof gate>["findings"][number];
 
-function built(o: Spec = {}) {
+function built(o: Spec = {}, tweak?: (fx: ReturnType<typeof craftFixture>) => void) {
   const fx = craftFixture(o);
   try {
+    tweak?.(fx);
     const world = fx.load();
     const stack = compose(world);
     const desired = render(stack, world);
     const at = new Map([...desired.entries].map(([abs, e]) => [`~/${abs.slice(fx.home.length + 1)}`, "bytes" in e ? dec.decode(e.bytes) : ""]));
+    const raw = new Map([...desired.entries].flatMap(([abs, e]) => "bytes" in e ? [[`~/${abs.slice(fx.home.length + 1)}`, e.bytes] as const] : []));
     const text = (p: string) => {
       const t = at.get(p);
       assert.ok(t !== undefined, `${p} is not planned`);
       return t;
     };
-    return { stack, text, has: (p: string) => at.has(p), paths: [...at.keys()], findings: gate(stack, desired, world).findings, errors: [...stack.errors, ...desired.errors], info: desired.info };
+    return { stack, text, bytes: (p: string) => raw.get(p), has: (p: string) => at.has(p), paths: [...at.keys()], findings: gate(stack, desired, world).findings, errors: [...stack.errors, ...desired.errors], info: desired.info };
   } finally {
     fx.cleanup();
   }
@@ -188,6 +190,25 @@ describe("links into the upstream mode folder", () => {
   test("a file that is not Markdown keeps its bytes", () => {
     const source = "[hub](../../poteto-mode/SKILL.md)\n";
     for (const { dir, text } of copies(probeFiles({ "references/hub.txt": source }), "references/hub.txt")) assert.equal(text, source, dir);
+  });
+
+  const BOM = [0xef, 0xbb, 0xbf];
+  const probeBytes = (b: Built, rel: string) => b.paths.filter((p) => p.endsWith(`/design-probe/${rel}`)).map((p) => [...b.bytes(p)!]);
+
+  test("a retargeted Markdown file keeps its UTF-8 BOM", () => {
+    const b = probeFiles({ "references/hub.md": "\uFEFF[hub](../../poteto-mode/SKILL.md)\n" });
+    const all = probeBytes(b, "references/hub.md");
+    assert.ok(all.length > 0);
+    for (const bytes of all) assert.deepEqual(bytes, [...BOM, ...new TextEncoder().encode("[hub](../../craft/hub.md)\n")]);
+  });
+
+  test("a Markdown file that is not valid UTF-8 keeps its bytes, link and all", () => {
+    const bad = Uint8Array.from([...new TextEncoder().encode("[hub](../../poteto-mode/SKILL.md) "), 0xff, 0xfe, 0x0a]);
+    const path = "packs/fixture/skills/design-probe/references/bad.md";
+    const b = built({ files: { "skills/design-probe/references/bad.md": "placeholder\n" } }, (fx) => writeFileSync(fx.path(`rig/${path}`), bad));
+    const all = probeBytes(b, "references/bad.md");
+    assert.ok(all.length > 0);
+    for (const bytes of all) assert.deepEqual(bytes, [...bad]);
   });
 });
 
