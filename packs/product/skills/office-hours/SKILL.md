@@ -1,6 +1,6 @@
 ---
 name: office-hours
-description: Review a product idea before code. Startup mode checks demand; builder mode brainstorms. Writes a design doc or a discovery or pivot memo. Use for "brainstorm this", "I have an idea", "is this worth building", or a product pivot.
+description: Review a product idea before code. Startup mode checks demand; builder mode brainstorms. Writes a design doc or a discovery or pivot memo. Use for "I have an idea", "help me think through this", "is this worth building", or a product pivot. Not for narrow code or schema questions.
 ---
 
 # Office hours
@@ -82,24 +82,24 @@ The findings feed Phase 3. A reason the conventional approach fails becomes a pr
 
 ## Phase 3: Premise challenge
 
-Before you propose solutions, challenge the premises:
+Before you propose solutions, challenge the premises. Use the Phase 2.75 landscape findings if the search ran:
 
 1. **Is this the right problem?** Could a different framing give a much simpler or more useful solution?
 2. **What happens if we do nothing?** Is the pain real or hypothetical?
-3. **What existing code already partly solves this?** Map the patterns, utilities and flows you could reuse.
-4. **If the deliverable is a new artifact** (CLI binary, library, package, container image, mobile app): **how will users get it?** Code without distribution is code nobody can use. The design must include a distribution channel (release page, package manager, container registry, app store) and a CI/CD pipeline, or defer it explicitly.
-5. **Startup mode only:** synthesize the diagnostic evidence from Phase 2A. Does it support this direction? Where are the gaps?
+3. **Existing code leverage:** what in the codebase already partly solves this?
+4. **In startup mode:** apply the startup diagnostic. Is this the narrowest wedge, or are we building a platform before we prove a feature?
+5. **In builder mode:** keep it light. "Is there a cooler or simpler angle you haven't considered?" Never kill the vibe.
 
-Write the premises as statements the user must agree with before you continue:
+Write the premises as numbered statements and ask the user to confirm them:
 
-```
-PREMISES:
-1. [statement]: agree or disagree?
-2. [statement]: agree or disagree?
-3. [statement]: agree or disagree?
-```
+> Here are the premises I'm working from:
+> 1. [Premise 1]
+> 2. [Premise 2]
+> 3. [Premise 3]
+>
+> Do these hold, or should we rethink any of them?
 
-Ask the user to confirm. If they disagree with a premise, revise your understanding and loop back.
+If the user pushes back on a premise, revise your understanding and confirm again before you go to Phase 4.
 
 ## Phase 3.5: Second opinion (optional)
 
@@ -121,7 +121,7 @@ If the call fails, say "Second opinion unavailable. Continuing to Phase 4." and 
 
 ## Phase 4: Alternatives
 
-Produce 2-3 distinct implementation approaches. In a memo session, propose candidate actions from Phase 2C instead:
+**MANDATORY.** Produce 2-3 distinct implementation approaches. Never jump straight to one solution. In a memo session, propose candidate actions from Phase 2C instead:
 
 ```
 APPROACH A: [Name]

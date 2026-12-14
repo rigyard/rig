@@ -14,7 +14,15 @@ Use the next free suffix for an existing memo path too. `Supersedes:` links desi
 
 **Fallback.** If the directory is not a git repository, the checkout is read-only, or the write fails, say why in one line, print the full doc inline, and ask the user where to save it. The handoff continues either way.
 
-**Decision-record concision.** The doc is a decision record, not a transcript. Write one bullet per decision with its reason. An approach the user ruled out during the session gets one line (name and rejection reason), never a full section that argues the case again. Omit template sections that are empty or that restate what is already settled. There is no page cap, but extra length must come from open questions, not from filling the template.
+**Decision-record concision.** The doc is a decision record, not a transcript. Write for the current state of the target system, not the order of the session: put the settled design, invariants and concrete decisions first. Do not narrate how the conversation wandered, earlier pivots, or why deleted draft ideas existed. Write one bullet per decision with its reason. An approach the user ruled out during the session gets one line (name and rejection reason), never a full section that argues the case again. Omit template sections that are empty or that restate what is already settled. There is no page cap, but extra length must come from open questions, not from filling the template.
+
+**Cold-consumer check.** Before you draft, picture the next reader who opens the doc cold: a plan review, a teammate, or a fresh agent session with no chat history.
+
+1. Who is this for, and when will they see it?
+2. What context ships with the doc, and what stayed in this conversation?
+3. How do we make sure the doc makes complete sense on its own?
+
+After you draft, and before you show the doc, read it again as that cold reader. Cut or explain anything that only makes sense to someone who watched the chat: dangling references ("as we discussed", "the earlier option"), unexplained shorthand or acronyms, and chat-history artifacts.
 
 After writing, report the exact design doc or memo path.
 
@@ -176,7 +184,7 @@ By {agreed date}, if {agreed behavior or payment test} is not true, change direc
 2. **Approval.** Ask:
    - A) Approve: set `Status: APPROVED` and go to the handoff
    - B) Revise: name the sections to change (loop back and revise them)
-   - C) Start over: return to Phase 2
+   - C) Start over: return to Phase 2. The unapproved doc keeps `Status: DRAFT`, so it does not replace an earlier approved doc.
 
 ## Phase 6: Handoff
 
@@ -186,7 +194,7 @@ For a memo, restate the one action and its agreed KILL/CONTINUE date. End with t
 
 ### Signal reflection
 
-Write one paragraph that reflects the founder signals from Phase 4.5 back to the user. Name the signals you counted and when each one showed up. Reference specific things the user said, and quote their words.
+Write one paragraph that reflects the founder signals from Phase 4.5 back to the user. Name the signals you counted and when each one showed up. Reference specific things the user said, and quote their words. Use only facts and quotes from the session. Do not add details the user did not state, such as whether interest was unsolicited or how someone heard about it. Do not count a signal that did not occur.
 
 Show, don't tell:
 

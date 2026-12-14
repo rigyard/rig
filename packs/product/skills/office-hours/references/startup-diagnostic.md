@@ -174,6 +174,8 @@ The pressure is in the stacking. Don't collapse it into a single ask. The conseq
 
 **Red flags:** "We sent out a survey." "We did some demo calls." "Nothing surprising, it's going as expected." Surveys lie. Demos are theater. "As expected" means filtered through existing assumptions.
 
+**Cold-user push:** "Picture a first-time user arriving cold with none of your backstory: what do they know, what don't they know, and does the product make sense on its own without a walkthrough?"
+
 **The gold:** users doing something the product was not designed for. That is often the real product trying to emerge.
 
 ### Q6: Future fit
