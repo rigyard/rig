@@ -15,7 +15,7 @@ A pack lives under `packs/<name>/` with units grouped by directory: `skills/<nam
 | `pstack` | `pstack/` of `https://github.com/cursor/plugins` at `b87eb86` | 54 engineering skills, plus the `/craft` hub and 22 playbooks |
 | `cursor-team-kit` | `cursor-team-kit/` of `cursor/plugins` at `2776ddd` | `deslop`, `control-cli`, and `control-ui` |
 | `cli-for-agent` | `cli-for-agent/` of `cursor/plugins` at `2776ddd` | `cli-for-agents` |
-| `product` | Port of `gstack` `office-hours` (`b244e6d`, pinned `306ff23`) | Product discovery workflow (`office-hours` MIT) |
+| `product` | Port of `gstack` `office-hours` (`b244e6d`, pinned `6bdb4e9`) | Product discovery workflow (`office-hours` MIT) |
 
 Disable a whole pack by removing it from `packs` in checkout `rig.json`, or suppress single units via `disable` in `~/.config/rig/rig.json` (core units cannot be disabled).
 

@@ -37,21 +37,21 @@
     },
     "product": {
       "repo": "https://github.com/garrytan/gstack",
-      "sha": "c4ac0b61147bd2e93e478c548659531d586106ed",
+      "sha": "6bdb4e94ae53c5e7ae18045823fedf1e01a80e6e",
       "root": ".",
       "paths": [],
       "exclude": [],
       "license": "MIT",
-      "tree": "sha256:ea0d676d23d16f22d46570e02b176a8d199cb66c8b20db2a724cfeddb0954437",
+      "tree": "sha256:3d1b481950b64a3be83e394078dbe5f7b5a3fe66b50ea44e9af9caeacf9ac796",
       "port": {
         "paths": [
           "LICENSE",
           "office-hours/SKILL.md",
           "office-hours/sections"
         ],
-        "tree": "sha256:98c088af5aed437b76602a7f0643b432064c1ef1f74c4221c3652d803ff0f101",
-        "reviewed_sha": "c4ac0b61147bd2e93e478c548659531d586106ed",
-        "reviewed_tree": "sha256:98c088af5aed437b76602a7f0643b432064c1ef1f74c4221c3652d803ff0f101"
+        "tree": "sha256:f0815d742aab3727af747dd481a23b9b05d32e5f10e6683f4fc1818d83546d3e",
+        "reviewed_sha": "6bdb4e94ae53c5e7ae18045823fedf1e01a80e6e",
+        "reviewed_tree": "sha256:f0815d742aab3727af747dd481a23b9b05d32e5f10e6683f4fc1818d83546d3e"
       },
       "candidate": null
     },
