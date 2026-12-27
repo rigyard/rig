@@ -12,7 +12,7 @@ Shared rules for the product skills. Read this file when the skill starts. The r
 - When an option costs effort, give the human-team time and the agent time, for example "(human: ~2 days / agent: ~15 min)".
 - A tool call takes at most four options. With five or more, group them into sets of four or fewer, or ask one question per option. Never drop an option to fit.
 - In prose, a bare letter answers the latest open brief. If two briefs are open, ask which one the user means.
-- For an irreversible choice in prose, require the exact option letter. "ok" or "sure" is not a confirmation.
+- For an irreversible choice in prose, require the exact option letter. "ok" or "sure" is not a confirmation. Treat an unknown effect as irreversible, and keep recovery controls when acting fast.
 - Write non-ASCII text as is. Do not escape it.
 
 ## Completeness
