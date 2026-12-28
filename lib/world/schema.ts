@@ -14,7 +14,7 @@ export const S = {
   enum: (vs) => ({ t: "enum", vs }),
   arr: (item, o = {}) => ({ t: "arr", item, ...o }), // o.union: overlay entries append; o.unique; o.nonEmpty
   rec: (fields, req: string[] = []) => ({ t: "rec", fields, req }),
-  map: (val, o = {}) => ({ t: "map", val, ...o }),   // o.key: Spec for keys; o.ordered: keep insertion order
+  map: (val, o = {}) => ({ t: "map", val, ...o }),   // o.key: Spec for keys; o.ordered: keep insertion order; o.vals: Spec by key, over val
   nul: (spec) => ({ t: "nul", spec }),
   any: () => ({ t: "any" }),
   /** Discriminated union: the first variant whose key is present on the object. */
@@ -94,7 +94,7 @@ export function check(spec: Spec, value: unknown, file: string, path: (string|nu
       const out = {};
       for (const k of keys) {
         if (spec.key) check(spec.key, k, file, [...path, k]);
-        out[k] = sub(spec.val, value[k], k);
+        out[k] = sub(spec.vals?.[k] ?? spec.val, value[k], k);
       }
       return out;
     }
