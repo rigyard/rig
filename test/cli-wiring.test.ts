@@ -472,7 +472,7 @@ describe("rig models", () => {
     }
     assert.match(r.stdout, /^create +owned +claude +~\/\.claude\/agents\/rig-agent\.md +core\/rig-agent$/m);
     assert.match(r.stdout, /^13 changes, 0 blocks$/m);
-    assert.match(readFileSync(s.fx.path(".claude/rules/pstack-models.md"), "utf8"), /^hardest tasks: model-z high$/m);
+    assert.match(readFileSync(s.fx.path(".claude/rules/pstack-models.md"), "utf8"), /^hardest tasks: model-z medium$/m);
     const afterText = readFileSync(file, "utf8");
     const a = beforeText.split("\n");
     const b = afterText.split("\n");

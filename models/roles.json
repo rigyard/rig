@@ -63,82 +63,52 @@
     },
     "pstack": {
       "budget": {
-        "literal": "medium (high)"
+        "literal": "medium"
       },
       "feature, refactoring": [
         "fast",
-        "high"
+        "medium"
       ],
       "bug-fix": [
         "fast",
-        "high"
+        "medium"
       ],
       "perf-issue": [
         "fast",
-        "high"
+        "medium"
       ],
       "hillclimb": [
         "fast",
-        "high"
+        "medium"
       ],
       "judgment and prose": [
         "strong",
-        "high"
+        "medium"
       ],
       "hardest tasks": [
         "strong",
-        "high"
+        "medium"
       ],
       "reflect tooling": [
         "fast",
-        "high"
+        "medium"
       ],
       "reflect judgment, divergent, synthesizer": [
         "strong",
-        "high"
-      ],
-      "arena runners": [
-        [
-          "strong",
-          "high"
-        ],
-        [
-          "fast",
-          "high"
-        ]
-      ],
-      "arena cross-judge pool": [
-        [
-          "strong",
-          "high"
-        ],
-        [
-          "fast",
-          "high"
-        ]
+        "medium"
       ],
       "swarm workers": [
         "fast",
-        "high"
+        "medium"
       ],
       "architect runners": [
         [
           "strong",
-          "high"
+          "medium"
         ],
         [
           "fast",
-          "high"
-        ]
-      ],
-      "interrogate reviewers": [
-        [
-          "strong",
-          "high"
-        ],
-        [
-          "fast",
-          "high"
+          "medium"
         ]
       ]
     }

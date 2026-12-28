@@ -46,7 +46,7 @@ describe("harness model ids", () => {
     const labels = Object.keys(repoJson("models/roles.json").consumers.pstack).filter((k) => k !== "budget");
     for (const [h, rel] of Object.entries(TABLES)) {
       const text = s.read(rel);
-      assert.match(text, /^# budget: medium \(high\)$/m, `${h} table has the budget line`);
+      assert.match(text, /^# budget: medium$/m, `${h} table has the budget line`);
       const roles = roleTokens(text);
       assert.deepEqual([...roles.keys()], labels, `${h} table has one line per pstack role`);
       for (const [role, tokens] of roles) {
@@ -107,12 +107,12 @@ describe("harness model ids", () => {
     t.after(() => s.fx.cleanup());
     assert.equal(s.rig(["apply"]).code, 0);
     const codex = roleTokens(s.read(TABLES.codex));
-    assert.deepEqual(codex.get("judgment and prose"), ["gpt-6.1-sol high"]);
-    assert.deepEqual(codex.get("hardest tasks"), ["gpt-6.1-sol high"], "the shipped table names no xhigh");
-    assert.deepEqual(codex.get("swarm workers"), ["gpt-6.1-terra high"]);
+    assert.deepEqual(codex.get("judgment and prose"), ["gpt-6.1-sol medium"]);
+    assert.deepEqual(codex.get("hardest tasks"), ["gpt-6.1-sol medium"], "the shipped table names no xhigh");
+    assert.deepEqual(codex.get("swarm workers"), ["gpt-6.1-terra medium"]);
     const omp = roleTokens(s.read(TABLES.omp));
-    assert.deepEqual(omp.get("hardest tasks"), ["opencode-go/glm-5.3:high"]);
-    assert.deepEqual(omp.get("swarm workers"), ["opencode-go/glm-5.3-flash:high"]);
+    assert.deepEqual(omp.get("hardest tasks"), ["opencode-go/glm-5.3:medium"]);
+    assert.deepEqual(omp.get("swarm workers"), ["opencode-go/glm-5.3-flash:medium"]);
   });
 
   test("rig models set renders into the new tables and a second apply changes nothing", (t) => {
@@ -121,7 +121,7 @@ describe("harness model ids", () => {
     assert.equal(s.rig(["apply"]).code, 0);
     const r = s.rig(["models", "set", "strong", "gpt-6-astra", "--harness", "codex"]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
-    assert.deepEqual(roleTokens(s.read(TABLES.codex)).get("judgment and prose"), ["gpt-6-astra high"]);
+    assert.deepEqual(roleTokens(s.read(TABLES.codex)).get("judgment and prose"), ["gpt-6-astra medium"]);
     assert.equal(repoJson("models/tiers.json").tiers.strong.codex, "gpt-6.1-sol", "the repo copy is untouched, the fixture copy changed");
     assert.match(s.rig(["plan"]).stdout, /^0 changes, 0 blocks$/m);
   });

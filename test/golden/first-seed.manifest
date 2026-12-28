@@ -1,7 +1,5 @@
 .agents/skills/architect/SKILL.md	644	b821b8d5d0b0f7bc804110ce4a491f2b9deacda10c9db218f1326a2c5eb0afec
 .agents/skills/architect/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
-.agents/skills/arena/SKILL.md	644	f9229d2ed2fbcfea1069f2fddf8f0c25018c0834c4085d50b7532ba9ef1e4573
-.agents/skills/arena/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .agents/skills/automate-me/SKILL.md	644	942d1550eaeaa5acf679d96e9e21cb5395b788c4d10d7ade73bed55baf425103
 .agents/skills/automate-me/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .agents/skills/benchmark-checklist/SKILL.md	644	d7a1dbbde9b0c4b6f74e4a3c158e037b64cd5e3284b6b4c9b054035715bb2b52
@@ -65,8 +63,6 @@
 .agents/skills/how/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .agents/skills/in-your-own-words/SKILL.md	644	6f1ca0287e071515b1a4262ab41caec5f480c8a9b46d1807ba1e95838c0f79f9
 .agents/skills/in-your-own-words/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
-.agents/skills/interrogate/SKILL.md	644	1b45af5207ebd95207ff20d95d12c196d682c09a7fde4992376d1b5f3254bddb
-.agents/skills/interrogate/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .agents/skills/ketchup/SKILL.md	644	44caa429b448447bc636d0fb677623a190813e855a6b6c9ef5346c83987cee93
 .agents/skills/ketchup/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .agents/skills/ketchup-video/SKILL.md	644	0bd7cb64dc18dbc50ccf916453ca743ddaa4ef8adc506852a12ea3fa66e141c7
@@ -162,10 +158,9 @@
 .agents/skills/why/agents/openai.yaml	644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 .claude/agents/rig-agent.md	644	10fc04a00b91d323d115c0f23bc3d62492bbf086bbf82d59ae3c31a5ebd18af1
 .claude/agents/rig-janitor.md	644	26db07a8882a8b1f0fc0cdb50b23e62ae22fb5ef1cefbb1d635e91682c1d2c0d
-.claude/rules/pstack-models.md	644	480943cccfa60b0ad388f261f25a323adf5ca084ffa826fda35e09bfd148825a
+.claude/rules/pstack-models.md	644	58e19abbb06dafd8addb99f0fdd7bf903d7ed6715f7e031ccb50c0e4649d4d00
 .claude/rules/rig-frame.md	644	13f3f63efee6b702b2eec6afccb709f067ff25f1d4af024c54ca99588666d367
 .claude/skills/architect/SKILL.md	644	000553ad9a81ba8982ea1aad2b33aa9100b7b09a1be40da62cdb77279d748bcb
-.claude/skills/arena/SKILL.md	644	2760c6b9269db9712907e859840a84635b6f9cfee921282cbbeeb67067c2b8f0
 .claude/skills/automate-me/SKILL.md	644	f598d1ca3045703dda668ba72f7e7adc4a44b46c477f10bfa34f62aad8312f74
 .claude/skills/benchmark-checklist/SKILL.md	644	c6ac22d1ad7bed3c1eb3338a9b1096204828ffceff35da896fd4cf11d9d01809
 .claude/skills/blast-radius/SKILL.md	644	987f1fa31c67459f2d0155e7089d009b5211ac2c6f714841bafdcf1b6b4960c5
@@ -214,7 +209,6 @@
 .claude/skills/figure-it-out/SKILL.md	644	405777da873739a17d711562ab85d4c2f5b5c82962c61011b99a92eeab5bc7b2
 .claude/skills/how/SKILL.md	644	0b82343327cbbaed6951ea198dcfb86c6c48475f139cc69002849e37a1a01244
 .claude/skills/in-your-own-words/SKILL.md	644	f1fe112ec346f64ffcc17821ec7ee5c84f5866b38c694604e08f91bf238b8205
-.claude/skills/interrogate/SKILL.md	644	c595a0ec58344d0c7ca7341adf72be77f4240cd4eeaf9ec50f55e4278f576357
 .claude/skills/ketchup/SKILL.md	644	458599518e0d71d9f9a2717567cfd376bf0a4866a500d8b7e26dbc3fca0e7ede
 .claude/skills/ketchup-video/SKILL.md	644	6741d94d4b3ee4bfce12f288e5ac6d8c7572ccd2dcce45d4cd4b4ad22a1059ee
 .claude/skills/maintain-formal-verification-skill/SKILL.md	644	f61d54bd19815feb2d16e47543d56d45319dd957264e24817f6eced6a1b39cc6
@@ -269,14 +263,14 @@
 .codex/agents/rig-agent.toml	644	f46c1bc9925d94822df34cc33b74c08f817c9b5b4d52868b1ec87cd825ba7008
 .codex/agents/rig-janitor.toml	644	38743fcd93d92b6dca2119248016d93863f3045436d643719eb01484835b37a1
 .codex/config.toml	644	148f0a4dae031fb0626a2fa2c0ce51e1041945e26e20626061973ab94f931083
-.codex/pstack-models.md	644	e039f8cca045029825f7b222e1c7eff95f99f15fd2bd3cf93b77742ba915f7b8
+.codex/pstack-models.md	644	4cd06953725b8b17809445602bb8a002e927c80a740f9451564fa19d2e7b2e40
 .cursor/agents/rig-agent.md	644	507a991011f3a5e1cca5bc1d63fa3c05b0c1de4f1aefddb56e64e48142e886ba
 .cursor/agents/rig-janitor.md	644	793e67f1859e3bb59ce24d5452eb67e91d4783bc1c06fb07eb36e4ca8ea154ed
-.cursor/rules/pstack-models.mdc	644	9b42902f298ff8610420fd6f0ace4eac15455d8572d60c118f1c20085ae49d18
+.cursor/rules/pstack-models.mdc	644	fff2f804b8760465e04a09f71a4a72dccac653a525e961aadfea1bb29fe6fe17
 .cursor/rules/rig-frame.mdc	644	213452802e9c2a83b97db09d5bf422e75774585eecc8f8a06ec91a7ebb24d0a5
 .gemini/config/agents/rig-agent.md	644	9542d724e9ebd1aa0fd7bba8b268eb7ef21991d4cfae151cd8590a8739f5a19a
 .gemini/config/agents/rig-janitor.md	644	80419f26c109fab4486d2cdc6a92cd2d7b5294e6981a963cdaba5d67f93eee23
 .gemini/config/rules/rig-frame.md	644	f728d163786653bc15528ec534b0dfc0bf25217a9fa1276f9b1293bb2f89876b
 .gemini/config/skills.json	644	ad70bc20e2ddd75d3afe4e1bf501a4bc7626f5be2e7f89244d77787914d1be67
 .omp/agent/AGENTS.md	644	52df8684ecfa6252376e8d97f814d23b0946337c5a604878666fb16a68d9027d
-.omp/agent/pstack-models.md	644	f238bf10d7a4e078fbe287a5a30a2c74b101e9dabf1c7697b792abfae7f92553
+.omp/agent/pstack-models.md	644	999e7f6674a4e60f0d497993c4be29057262dda35d9d9f1d4c1f2cb3a10ead31

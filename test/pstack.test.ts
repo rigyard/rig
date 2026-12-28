@@ -89,9 +89,10 @@ describe("pstack model rules, a whole file with keep_header (S3.3)", () => {
     const entry = d0.entries.get(s.fx.path(".cursor/rules/pstack-models.mdc"));
     assert.equal(entry.keep_header, true);
     const body = new TextDecoder().decode(entry.bytes);
-    assert.ok(body.startsWith("---\nalwaysApply: true\n---\n# budget: medium (high)\nfeature, refactoring: claude-sonnet-5-5-high\n"), body);
-    assert.match(body, /^hardest tasks: claude-opus-5-5-high$/m, "the top of the Cursor ladder");
-    assert.match(body, /^arena runners: claude-opus-5-5-high, claude-sonnet-5-5-high$/m);
+    assert.ok(body.startsWith("---\nalwaysApply: true\n---\n# budget: medium\nfeature, refactoring: claude-sonnet-5-5-medium\n"), body);
+    assert.match(body, /^hardest tasks: claude-opus-5-5-medium$/m);
+    assert.match(body, /^architect runners: claude-opus-5-5-medium, claude-sonnet-5-5-medium$/m);
+    assert.doesNotMatch(body, /arena|interrogate|high/);
 
     // No Cursor tier at all: nothing renders, with an info line.
     const none = repoJson("models/tiers.json");
@@ -116,7 +117,7 @@ describe("pstack model rules, a whole file with keep_header (S3.3)", () => {
     // A current file with frontmatter and no "#" line keeps its own frontmatter, once.
     const current = "---\ndescription: pstack model roles\nalwaysApply: true\n---\nfeature, refactoring: old\n";
     const next = new TextDecoder().decode(patch(new TextEncoder().encode(current), entry).next);
-    assert.ok(next.startsWith("---\ndescription: pstack model roles\nalwaysApply: true\n---\n# budget: medium (high)\n"), next);
+    assert.ok(next.startsWith("---\ndescription: pstack model roles\nalwaysApply: true\n---\n# budget: medium\n"), next);
     assert.equal(next.match(/^---$/gm).length, 2);
   });
 });
