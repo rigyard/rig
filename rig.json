@@ -58,7 +58,9 @@
   "auto": [],
   "disable": [
     "pstack/comment-sicko",
-    "pstack/poteto-agent"
+    "pstack/poteto-agent",
+    "pstack/arena",
+    "pstack/interrogate"
   ],
   "metrics": {
     "session_hook": false
