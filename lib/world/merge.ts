@@ -1,5 +1,5 @@
 // Overlay merge: the overlay adds keys and entries. It does not change a value that the repo sets, with the exceptions below.
-// Records and maps merge key by key. A `union` array appends. Any other value set in both roots conflicts,
+// Records and maps merge key by key. A `union` node whose two values are arrays appends. Any other value set in both roots conflicts,
 // except the keys in OVERLAY_OVERRIDES, where the overlay value wins.
 
 import { RigError, keyPath } from "./errors.ts";
@@ -45,11 +45,11 @@ export function mergeOverlay(spec: object, repo: unknown, overlay: unknown, file
         out[k] = overlay[k];
         continue;
       }
-      out[k] = mergeOverlay(s.val, repo[k], overlay[k], file, [...path, k]);
+      out[k] = mergeOverlay(s.vals?.[k] ?? s.val, repo[k], overlay[k], file, [...path, k]);
     }
     return out;
   }
-  if (s?.t === "arr" && s.union && Array.isArray(repo) && Array.isArray(overlay)) {
+  if (s?.union && Array.isArray(repo) && Array.isArray(overlay)) {
     const have = new Set(repo.map((v) => JSON.stringify(v)));
     overlay.forEach((v, i) => {
       if (have.has(JSON.stringify(v))) {

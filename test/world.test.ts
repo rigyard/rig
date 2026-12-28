@@ -210,6 +210,16 @@ describe("overlay merge adds only", () => {
     }, "E_OVERLAY_CONFLICT", { file: "~/.config/rig/rig.json", path: 'fill["eng:ground"]' }));
   test("a fill the repo sets", () =>
     loads({ repo: { "rig.json": rigJson({ fill: { "eng:ground": "a/b" } }) }, overlay: { "rig.json": { schema: 2, fill: { "eng:ground": "c/d" } } } }, "E_OVERLAY_CONFLICT", { path: 'fill["eng:ground"]' }));
+  test("fill.triggers: overlay entries append to the repo's", () => {
+    const a = { when: "A", use: "x/a" }, b = { when: "B", use: "x/b" };
+    withFixture({ repo: { "rig.json": rigJson({ fill: { triggers: [a] } }) }, overlay: { "rig.json": { schema: 2, fill: { triggers: [b] } } } }, (fx) =>
+      assert.deepEqual(fx.load().config.fill.triggers, [a, b]));
+  });
+  test("fill.triggers: a trigger the repo already lists", () =>
+    loads({
+      repo: { "rig.json": rigJson({ fill: { triggers: [{ when: "A", use: "x/a" }] } }) },
+      overlay: { "rig.json": { schema: 2, fill: { triggers: [{ when: "A", use: "x/a" }] } } },
+    }, "E_OVERLAY_CONFLICT", { path: "fill.triggers[0]" }));
   test("a list entry the repo already has", () =>
     loads({ overlay: { "rig.json": { schema: 2, harnesses: ["claude"] } } }, "E_OVERLAY_CONFLICT", { path: "harnesses[0]" }));
   test("a tier cell the repo sets", () =>

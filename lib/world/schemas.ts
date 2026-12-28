@@ -85,7 +85,7 @@ const rigRec = S.rec(
     harnesses: S.arr(id(), { unique: true, union: true }),
     packs: S.map(packEntry, { key: packName() }),
     aliases: S.map(id(), { key: id() }),
-    fill: S.map(fillValue, { key: text() }),
+    fill: S.map(fillValue, { key: text(), vals: { triggers: { ...fillValue, union: true } } }),
     auto: S.arr(unitRef(), { unique: true, union: true }),
     disable: S.arr(unitRef(), { unique: true, union: true }),
     metrics: S.rec({ session_hook: S.bool() }, ["session_hook"]),
