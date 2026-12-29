@@ -16,8 +16,8 @@ What to check when you review a change to rig. Read [AGENTS.md](./AGENTS.md) for
 
 - **Failure modes, not only the happy path.** Check an empty input, a missing file, a drifted managed file, a second run (idempotence), and a run that stops halfway. Ask what the user's disk looks like after each.
 - **Deleted guards.** Each removed check, early return, or error code needs a reason in the PR. Error codes such as `E_OVERLAY_CONFLICT` and `E_FOREIGN_INSTALL` are part of the contract and tests pin them.
-- **Overlay rules.** `~/.config/rig` may only add entries, except `metrics.session_hook`. A change that lets an overlay remove or replace a repo entry breaks the contract.
-- **Harness differences.** A change for one harness must not alter the output for the other four. Check `targets/*.json` and the per-harness tests.
+- **Overlay rules.** `~/.config/rig` may only add entries. The exceptions are `metrics.session_hook`, one tier cell, and one role ([decision 0028](./docs/decisions/0028-local-model-choices-and-installed-harnesses.md)). A change that lets an overlay remove or replace any other repo entry breaks the contract.
+- **Harness differences.** A change for one harness must not alter the output for the others. Check `targets/*.json` and the per-harness tests.
 - **Byte budgets.** Instruction files and skill descriptions have per-harness caps. A longer text can turn `budget` into a block.
 - **Vendored bytes.** Pack content from upstream stays byte-identical. Only the anchor lines that rig adds may differ.
 - **Claims in prose.** For each "always", "never", or "byte-identical" in code comments or docs, find the test that pins it. If none exists, ask for a test or a weaker claim.

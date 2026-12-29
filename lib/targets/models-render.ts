@@ -223,7 +223,7 @@ function roleLines(surface: ModelSurface, values: CellValue[]): string {
   }
   const grammar = surface.grammar ?? "{model}";
   const lines = [...byKey].map(([key, elements]) => {
-    const tokens = elements.map((f) => f.literal ?? grammar.replace(/\{(\w+)\}/g, (_, name: string) => f[name]));
+    const tokens = elements.map((f) => f.literal ?? grammar.replace(/\{(\w+)\}/g, (_, name: string) => f[name] ?? "").trim());
     return `${key === "budget" ? "# budget" : key}: ${tokens.join(", ")}`;
   });
   return `${lines.join("\n")}\n`;

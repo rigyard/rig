@@ -68,5 +68,6 @@ The v1 concept supersedes 0007 to 0010 (workflow providers, step-slots, the rout
 | [0025](decisions/0025-typescript-native-type-stripping.md) | Accepted | TypeScript through Node native type stripping, a strict tsc ratchet in CI, no runtime dependencies. |
 | [0026](decisions/0026-product-pack-in-v0.md) | Accepted | The product pack (`/oh`) is back in v0. |
 | [0027](decisions/0027-antigravity-harness-and-eval-framework.md) | Accepted. The evaluation framework was removed from main on 2026-11-30 and lives on the `evals` branch | Antigravity harness support, subprocess git isolation, evidence ledger, and automated evaluation framework. |
+| [0028](decisions/0028-local-model-choices-and-installed-harnesses.md) | Accepted | The overlay replaces tier cells and roles, effort is optional, and rig skips a harness that is not installed. |
 
 "Accepted" means the user stated or agreed to the decision. "Proposed" means the design work recommends it and the user has not confirmed it.

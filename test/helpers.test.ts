@@ -166,7 +166,7 @@ describe("real config guard", () => {
       [".claude/skills", () => writeFileSync(fx.path(".claude/skills/a/extra.md"), "x")],
       [".claude/skills", () => chmodSync(fx.path(".claude/skills/a/extra.md"), 0o600)],
       [".claude/settings.json", () => writeFileSync(fx.path(".claude/settings.json"), "{ }\n")],
-      [".codex/config.toml", () => (mkdirSync(fx.path(".codex")), writeFileSync(fx.path(".codex/config.toml"), ""))],
+      [".codex/config.toml", () => (mkdirSync(fx.path(".codex"), { recursive: true }), writeFileSync(fx.path(".codex/config.toml"), ""))],
       [".agents/skills", () => (rmSync(fx.path(".agents/skills/b")), writeFileSync(fx.path(".agents/skills/b"), "../x"))],
     ];
     let prev = h0;

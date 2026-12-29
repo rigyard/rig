@@ -150,15 +150,18 @@ function regionEnd(g, text, desired) {
   return parseRegion(g, text)?.end ?? text.length;
 }
 
-function composeRegion(g, values, where) {
+/** `currentText` supplies a field that has no desired value (a role with no effort): its bytes stay. */
+function composeRegion(g, values, where: string, currentText?: string) {
   const literal = values.find((v) => v.field === "literal");
   if (literal) return literal.value;
   const byField = new Map(values.map((v) => [v.field, v.value]));
+  const kept = currentText === undefined ? undefined : parseRegion(g, currentText)?.fields;
   return g.main
     .map((tok) => {
       if ("lit" in tok) return tok.lit;
-      if (!byField.has(tok.ph)) fail("E_INTERNAL", `${where}: no rendered value for {${tok.ph}}`);
-      return byField.get(tok.ph);
+      const value = byField.get(tok.ph) ?? kept?.[tok.ph];
+      if (value === undefined) fail("E_INTERNAL", `${where}: no rendered value for {${tok.ph}}`);
+      return value;
     })
     .join("");
 }
@@ -169,7 +172,9 @@ function currentOf(g, regionText, desired) {
   if (desired.some((v) => v.field === "literal")) return [{ ...base, field: "literal", value: regionText }];
   const parsed = parseRegion(g, regionText);
   if (!parsed || parsed.end !== regionText.length) return [{ ...base, field: "literal", value: regionText }];
-  return g.main.filter((t) => "ph" in t).map((t) => ({ ...base, field: t.ph, value: parsed.fields[t.ph] }));
+  return g.main
+    .filter((t) => "ph" in t && desired.some((v) => v.field === t.ph))
+    .map((t) => ({ ...base, field: t.ph, value: parsed.fields[t.ph] }));
 }
 
 /** A slot is one contiguous byte region that holds one or more cells. */
@@ -459,7 +464,7 @@ function locateTableCell(ctx, surface, values) {
   if (values.some((v) => v.element !== 0)) fail("E_INTERNAL", `${ctx.path}: a table cell holds one element, row ${key} has a panel`);
   const end = cell.start + regionEnd(g, cell.text, values);
   const regionText = ctx.text.slice(cell.start, end);
-  return [{ start: cell.start, end, render: composeRegion(g, values, ctx.path), current: currentOf(g, regionText, values) }];
+  return [{ start: cell.start, end, render: composeRegion(g, values, ctx.path, regionText), current: currentOf(g, regionText, values) }];
 }
 
 /** pstack's "# budget:" line carries the role key "budget". Every other label is the role key itself. */

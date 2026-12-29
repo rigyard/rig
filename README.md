@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-5136d6.svg)](./LICENSE)
 ![Node >= 22.18.0](https://img.shields.io/badge/node-%3E%3D22.18.0-0d7a4e.svg)
 
-rig compiles one Git-pinned stack of skills, workflows, hooks, triggers, and model tiers into Claude Code, Codex, omp, Cursor, and Antigravity. You keep one setup instead of five. Every change shows a read-only diff first, passes a ten-check safety gate, and can be rolled back with one command.
+rig compiles one Git-pinned stack of skills, workflows, hooks, triggers, and model tiers into Claude Code, Codex, omp, Cursor, Antigravity, and opencode. You keep one setup instead of five. Every change shows a read-only diff first, passes a ten-check safety gate, and can be rolled back with one command.
 
 ![Overview of rig compiling pstack, gstack office-hours, and custom fill hooks through rig plan, a ten-check offline gate, and journaled rig apply into five agent harnesses](./docs/assets/rig-overview.png)
 

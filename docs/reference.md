@@ -60,12 +60,12 @@ Read [SECURITY.md](../SECURITY.md) for vulnerability reporting and threat-model 
 | `packs/core` | Sealed core: `frame.md`, alias template, `terms.json`, `domains.json`, `craft` shell, `engineering-research`, and `rig-agent` / `rig-janitor`. |
 | `packs/pstack`, `packs/cursor-team-kit`, `packs/cli-for-agent` | Engineering workflow (`pstack` hub and 22 playbooks at `b87eb86`) plus `deslop`, `control-cli`, `control-ui`, and `cli-for-agents` (`2776ddd`) from `https://github.com/cursor/plugins`. |
 | `packs/product` | Product discovery skill `office-hours`, ported from `gstack` under MIT ([packs/product/NOTICE.md](../packs/product/NOTICE.md)). |
-| `targets/` | One JSON target record per harness (`claude`, `codex`, `omp`, `cursor`, `antigravity`). |
+| `targets/` | One JSON target record per harness (`claude`, `codex`, `omp`, `cursor`, `antigravity`, `opencode`). |
 | `models/` | `roles.json` maps roles to four tiers; `tiers.json` maps each tier per harness. |
 
 ## Customize with an overlay
 
-Put personal additions in `~/.config/rig`. The overlay adds packs, extra `fill` triggers, harness records outside the repo list, aliases, private terms, and empty model cells, and may enable `metrics.session_hook`. Any attempt to overwrite a key set by the repo fails with `E_OVERLAY_CONFLICT`. Because `~/.config/rig` lives outside the checkout, `git pull` leaves your customizations intact ([Make it yours](./guide/09-make-it-yours.md)).
+Put personal additions in `~/.config/rig`. The overlay adds packs, extra `fill` triggers, harness records outside the repo list, aliases, private terms, and empty model cells, and may enable `metrics.session_hook`. It may also replace a tier cell or a role ([Use other models on one machine](./guide/07-models.md#use-other-models-on-one-machine)). Any other attempt to overwrite a key set by the repo fails with `E_OVERLAY_CONFLICT`. Because `~/.config/rig` lives outside the checkout, `git pull` leaves your customizations intact ([Make it yours](./guide/09-make-it-yours.md)).
 
 ## Install notes and development
 

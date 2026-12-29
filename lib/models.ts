@@ -2,6 +2,7 @@
 // pinned ids with display names, and the effort syntax that fuses a model and an effort into one token.
 
 import { writeConfig } from "./fs.ts";
+import type { World } from "./world.ts";
 
 /** Canonical effort rungs, lowest first. */
 const RUNGS = ["low", "medium", "high", "xhigh", "max"];
@@ -95,8 +96,8 @@ function effortOf(tiers, effort, harness) {
 function elementsOf(tiers, form, harness, where) {
   if (Array.isArray(form)) {
     if (Array.isArray(form[0])) return form.flatMap((f) => elementsOf(tiers, f, harness, where));
-    if (form.length !== 2 || typeof form[0] !== "string" || typeof form[1] !== "string") {
-      fail("E_SCHEMA", `roles.json ${where}: expected [tier, effort]`);
+    if (form.length < 1 || form.length > 2 || form.some((x) => typeof x !== "string")) {
+      fail("E_SCHEMA", `roles.json ${where}: expected [tier] or [tier, effort]`);
     }
     return [{ tier: form[0], effort: form[1] }];
   }
@@ -144,10 +145,12 @@ export function cellValues(world: object, surface: object, harness: string): {su
         return;
       }
       const { model, display } = modelOf(tiers, el.tier, harness);
-      const effort = effortOf(tiers, el.effort, harness);
+      // A role with no effort writes the bare model token, and no effort value: the harness keeps its own default.
+      const effort = el.effort === undefined ? undefined : effortOf(tiers, el.effort, harness);
       for (const field of fields) {
+        if (field === "effort" && effort === undefined) continue;
         const value =
-          field === "model" ? model : field === "effort" ? effort : field === "display" ? display : FUSE[syntax](model, effort);
+          field === "model" ? model : field === "effort" ? effort : field === "display" ? display : effort === undefined ? model : FUSE[syntax](model, effort);
         out.push(field === "display" ? { surface: 0, key, element, field, value, displays } : { surface: 0, key, element, field, value });
       }
     });
@@ -198,20 +201,21 @@ function aliasEnv(alias) {
  * The effective table per harness with the source of each value. An env override applies to Claude aliases
  * only; a pinned id is never overridden.
  */
-export function effective(world: object): {harness: string, tier: string, model: string, source: "tiers.json"|"pinned id"|"env override", env?: string}[] {
+export function effective(world: object): {harness: string, tier: string, model: string, source: "tiers.json"|"local tiers.json"|"pinned id"|"env override", env?: string}[] {
   const rows = [];
   const vars = world.vars ?? {};
   for (const harness of world.targets.keys()) {
     for (const [tier, row] of Object.entries(world.tiers.tiers)) {
       if (!Object.hasOwn(row, harness)) continue;
       const { model, pinned } = modelOf(world.tiers, tier, harness);
-      if (pinned) {
+      const source = (world as World).localTiers?.[tier]?.[harness] === undefined ? "tiers.json" : "local tiers.json";
+      if (pinned && source === "tiers.json") {
         rows.push({ harness, tier, model, source: "pinned id" });
         continue;
       }
       const env = harness === "claude" ? aliasEnv(model) : null;
       if (env && vars[env]) rows.push({ harness, tier, model: vars[env], source: "env override", env });
-      else rows.push({ harness, tier, model, source: "tiers.json" });
+      else rows.push({ harness, tier, model, source });
     }
   }
   return rows;

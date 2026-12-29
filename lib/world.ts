@@ -163,8 +163,12 @@ export type World = {
   now: Date;
   /** absolute config roots; overlay null when absent */
   roots: {repo: string, overlay: string | null};
-  /** repo plus overlay, merged (adds only) */
+  /** repo plus overlay, merged (adds only); harnesses holds the installed ones */
   config: RigConfig;
+  /** harnesses that rig.json names and whose target root dir is absent; config.harnesses omits them */
+  skipped?: string[];
+  /** the tier cells of the overlay models/tiers.json, so `rig models` can name their source */
+  localTiers?: Tiers["tiers"];
   /** including core */
   packs: Map<string, Pack>;
   /** only the harnesses rig.json names */
@@ -223,6 +227,22 @@ function clock(env) {
   const d = new Date(env.RIG_NOW);
   if (Number.isNaN(d.getTime())) throw schemaError("not an ISO date and time", "env", "RIG_NOW");
   return d;
+}
+
+/**
+ * Antigravity writes no skill dir: it reads ~/.agents/skills, which Codex writes. When a skip removes the last writer
+ * of such a dir, a reader with no writable dir of its own writes it, so the skip is not an E_READSET. A rig.json that
+ * does not list the writer keeps the E_READSET.
+ */
+function lendSharedDirs(targets: Map<string, TargetRecord>, installed: string[], skipped: string[]) {
+  const writable = (hs: string[]) => new Set(hs.flatMap((h) => targets.get(h)!.reads.skills.filter((d) => d.writable).map((d) => d.path)));
+  const kept = writable(installed);
+  const lost = new Set([...writable(skipped)].filter((d) => !kept.has(d)));
+  for (const h of installed) {
+    const t = targets.get(h)!;
+    if (t.reads.skills.some((d) => d.writable) || !t.reads.skills.some((d) => lost.has(d.path))) continue;
+    targets.set(h, { ...t, reads: { ...t.reads, skills: t.reads.skills.map((d) => (lost.has(d.path) ? { ...d, writable: true } : d)) } });
+  }
 }
 
 /** Read and validate both config roots, merge the overlay, pre-read sources. */
@@ -341,6 +361,7 @@ export function loadWorld(env: NodeJS.ProcessEnv): World {
   // Models, locks, acks.
   const roles = mergedFile("models/roles.json", ROLES, ROLES_OVERLAY);
   const tiers = mergedFile("models/tiers.json", TIERS_FILE, TIERS_OVERLAY);
+  const localTiers = inOverlay("models/tiers.json") ? readConfig(O("models/tiers.json"), oname("models/tiers.json"), TIERS_OVERLAY).tiers : undefined;
   const repoLock = { ...emptyLock(), ...readConfig(R("rig.lock.json"), "rig.lock.json", LOCK, { optional: true }) };
   const overLock = inOverlay("rig.lock.json") ? { ...emptyLock(), ...readConfig(O("rig.lock.json"), oname("rig.lock.json"), LOCK) } : null;
   const acks = [
@@ -387,12 +408,23 @@ export function loadWorld(env: NodeJS.ProcessEnv): World {
   for (const k of Object.keys(env)) if (MODEL_ENV.test(k)) names.add(k);
   const vars = Object.fromEntries([...names].sort().map((n) => [n, env[n]]));
 
+  // A harness whose root dir is absent is not installed, so no step plans for it. The filter runs after validation:
+  // rig.json and packs may name such a harness.
+  const skipped: string[] = config.harnesses.filter((h: string) => {
+    const root = targets.get(h).root;
+    return root !== undefined && !existsSync(expandHome(root, home));
+  });
+  const installed: string[] = config.harnesses.filter((h: string) => !skipped.includes(h));
+  lendSharedDirs(targets, installed, skipped);
+
   return deepFreeze({
     env: { home, state, data },
     ctx: { home, state, data, neverWrite, readSets, keepDirs },
     now,
     roots: { repo: repoRoot, overlay: hasOverlay ? overlayRoot : null },
-    config,
+    config: { ...config, harnesses: installed },
+    skipped,
+    localTiers,
     packs,
     targets,
     roles,

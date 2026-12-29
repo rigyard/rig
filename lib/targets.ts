@@ -76,7 +76,7 @@ export function render(stack: Stack, world: World): Desired {
     owners: new Map(), // home-relative path -> unit id, for clash messages and the plugin manifest
     plugins: new Map<string, Plugin>(), // project-scope plugins by "~/"-relative plugin dir (lib/targets/scope.ts)
     errors: [],
-    info: [],
+    info: (world.skipped ?? []).map((h) => `absent ${h} harness: ${world.targets.get(h)!.root} does not exist, so rig skips it`),
     auto: stack.mode?.auto ?? new Set<UnitRef>(),
     triggers: stack.mode?.triggers ?? [],
     types: new Map(stack.units.map((u) => [u.id, u.type])),

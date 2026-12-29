@@ -1,6 +1,6 @@
 # Pick and swap models
 
-Manage roles, four model tiers, Claude aliases or pins, and atomic one-command model swaps across all five harnesses.
+Manage roles, four model tiers, Claude aliases or pins, and atomic one-command model swaps across harnesses.
 
 ## Roles and tiers
 
@@ -28,6 +28,55 @@ Update `models/tiers.json` and patch only model/effort cells in one journaled tr
 rig models set strong acme-strong-2 --harness claude
 ```
 
-To pin a Claude tier to an exact model id instead of an alias ([decision 0019](../decisions/0019-claude-aliases-with-optional-pins.md)), replace the alias in `models/tiers.json` with `{"id": "acme-haiku-pinned", "display": "Haiku"}`. pstack role tables render to each harness's own rule file (`pstack-models.md`/`.mdc`, and `modelRoles` in `~/.omp/agent/config.yml`). Overlay `~/.config/rig/models/tiers.json` may add rows only for user-defined harnesses (`rig models set` exits 2 when an overlay `tiers.json` is active).
+To pin a Claude tier to an exact model id instead of an alias ([decision 0019](../decisions/0019-claude-aliases-with-optional-pins.md)), replace the alias in `models/tiers.json` with `{"id": "acme-haiku-pinned", "display": "Haiku"}`. pstack role tables render to each harness's own rule file (`pstack-models.md`/`.mdc`, and `modelRoles` in `~/.omp/agent/config.yml`).
+
+## Use other models on one machine
+
+The repo tables are defaults. To use other models on this machine, put the differences in two files outside git. Each entry replaces one repo value whole. Everything you leave out keeps the repo value ([decision 0028](../decisions/0028-local-model-choices-and-installed-harnesses.md) says why).
+
+`~/.config/rig/models/tiers.json` picks the model of a tier on a harness:
+
+```json
+{
+  "schema": 1,
+  "tiers": {
+    "cheap": {"omp": "opencode-go/glm-5.3-flash"}
+  }
+}
+```
+
+`~/.config/rig/models/roles.json` picks the tier and effort of a role. Leave the effort out to write the bare model:
+
+```json
+{
+  "schema": 1,
+  "consumers": {
+    "omp": {"default": ["cheap"]}
+  }
+}
+```
+
+Write the model and the effort separately. The harness record decides the written form:
+
+| Harness | `["strong", "medium"]` renders as | `["strong"]` renders as |
+|---|---|---|
+| omp | `model:medium` | `model` |
+| Cursor | `model[effort=medium]`, or `model-medium` in the pstack rule | `model` |
+| Claude Code, Codex | the model and the effort in separate keys | the model. rig writes no effort value |
+
+Where the harness keeps effort in its own key and the file already has that key, rig leaves its value as it is.
+
+The `pstack` consumer renders to several harnesses. To drop the effort on one of them only, write `{"all": ["fast", "medium"], "omp": ["fast"]}`.
+
+Run `rig models` to see the effective models. A tier cell from your file shows `local tiers.json`. Then run `rig plan`.
+
+### When a harness file holds another model
+
+rig does not overwrite it. `rig plan` blocks with `E_ADOPT_MISMATCH` on the first apply, or `E_DRIFT` later, and prints the current and the rendered value. Choose one:
+
+- Keep the value in the harness file: copy it into the two local files.
+- Take the value from rig: change the harness file to the rendered value.
+
+`rig models set` writes the checkout's `models/tiers.json`. It exits 2 while the overlay has `models/tiers.json`, so edit the local file by hand.
 
 Next: [Read your usage](./08-stats.md).

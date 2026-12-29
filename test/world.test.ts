@@ -27,10 +27,10 @@ describe("loadWorld on the repo's own data", () => {
   test("loads, merges nothing, and returns a frozen world", () =>
     withFixture({}, (fx) => {
       const w = fx.load();
-      assert.deepEqual(w.config.harnesses, ["claude", "codex", "omp", "cursor", "antigravity"]);
+      assert.deepEqual(w.config.harnesses, ["claude", "codex", "omp", "cursor", "antigravity", "opencode"]);
       assert.deepEqual(w.config.aliases, {});
       assert.deepEqual([...w.packs.keys()], ["core", "cli-for-agent", "cursor-team-kit", "product", "pstack"]);
-      assert.deepEqual([...w.targets.keys()], ["claude", "codex", "omp", "cursor", "antigravity"]);
+      assert.deepEqual([...w.targets.keys()], ["claude", "codex", "omp", "cursor", "antigravity", "opencode"]);
       assert.deepEqual(Object.keys(w.terms), ["ask-user", "subagent"]);
       assert.equal(w.now.toISOString(), NOW);
       assert.deepEqual(w.locks, { repo: { schema: 2, core: null, packs: {} }, overlay: null });
@@ -222,10 +222,19 @@ describe("overlay merge adds only", () => {
     }, "E_OVERLAY_CONFLICT", { path: "fill.triggers[0]" }));
   test("a list entry the repo already has", () =>
     loads({ overlay: { "rig.json": { schema: 2, harnesses: ["claude"] } } }, "E_OVERLAY_CONFLICT", { path: "harnesses[0]" }));
-  test("a tier cell the repo sets", () =>
-    loads({ overlay: { "models/tiers.json": { schema: 1, tiers: { strong: { claude: "sonnet" } } } } }, "E_OVERLAY_CONFLICT", { path: "tiers.strong.claude" }));
-  test("a role the repo sets", () =>
-    loads({ overlay: { "models/roles.json": { schema: 1, consumers: { fleet: { reviewer: ["fast", "low"] } } } } }, "E_OVERLAY_CONFLICT", { path: "consumers.fleet.reviewer" }));
+  test("a tier cell and a role the repo sets take the overlay value", () =>
+    withFixture({
+      overlay: {
+        "models/tiers.json": { schema: 1, tiers: { strong: { claude: "sonnet" } } },
+        "models/roles.json": { schema: 1, consumers: { fleet: { reviewer: ["fast"] } } },
+      },
+    }, (fx) => {
+      const w = fx.load();
+      assert.equal(w.tiers.tiers.strong.claude, "sonnet");
+      assert.deepEqual(w.roles.consumers.fleet.reviewer, ["fast"]);
+    }));
+  test("an effort ladder the repo sets", () =>
+    loads({ overlay: { "models/tiers.json": { schema: 1, ladders: { omp: ["low"] } } } }, "E_OVERLAY_CONFLICT", { path: "ladders.omp" }));
 });
 
 describe("scope modes", () => {

@@ -78,7 +78,9 @@ describe("product pack", () => {
         for (const dir of world.targets.get(h).reads.skills) {
           const copy = join(fx.home, dir.path.slice(2), "office-hours");
           if (!existsSync(copy)) continue;
-          const [file, re] = hideOf(world.targets.get(h), copy);
+          const hide = hideOf(world.targets.get(h), copy);
+          if (hide === null) continue;
+          const [file, re] = hide;
           assert.match(readFileSync(file, "utf8"), re, `${h} reads ${dir.path}/office-hours without its hide control`);
         }
       }

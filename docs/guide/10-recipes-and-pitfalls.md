@@ -15,7 +15,7 @@ Ready-to-run commands and common blocked-plan errors.
 ## Common pitfalls
 
 - **Edited a managed file (`E_DRIFT`).** Edit the pack unit instead, or run `rig apply --repair` to restore rendered bytes and permissions (`--undo` reverses repairs too).
-- **Overrode a repo key in overlay (`E_OVERLAY_CONFLICT`).** Edit `harnesses` or seeded tier values in checkout `rig.json`/`models/tiers.json`; only `metrics.session_hook` overrides the repo.
+- **Overrode a repo key in overlay (`E_OVERLAY_CONFLICT`).** The overlay overrides only `metrics.session_hook`, tier cells and roles ([Pick and swap models](./07-models.md#use-other-models-on-one-machine)). For other repo keys, edit the checkout.
 - **Tried to ack a `pin` error.** Acking `pin` fails with exit 2. Fix the lock, run `rig pin check core && rig pin set core`, or attest with `rig pin set <pack> --ported`.
 - **Left upstream plugin installed (`E_FOREIGN_INSTALL`).** Uninstall duplicate `pstack`/`gstack` installs (`claude plugin uninstall ...`, Cursor UI/plugin dir, or `omp plugin uninstall ...`).
 - **Pre-existing skill or symlink at target path.** Hand-written targets block with `E_ADOPT_MISMATCH`; symlinks inside harness subfolders block with `E_CONTAINMENT`.

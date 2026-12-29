@@ -8,6 +8,9 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 /** One entry of a fixture spec. A string or bytes is a file with mode 0o644. */
 export type FixtureEntry = string | Uint8Array | {content: string | Uint8Array, mode?: number} | {symlink: string};
 
+const TARGETS = new URL("../../targets/", import.meta.url);
+const HARNESS_ROOTS: string[] = readdirSync(TARGETS).map((name) => JSON.parse(readFileSync(new URL(name, TARGETS), "utf8")).root.slice("~/".length));
+
 /** @param {string} rel a path.relative() result @returns {boolean} true when it points outside its base */
 const isOutside = (rel) => rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
 
@@ -36,6 +39,8 @@ export function makeFixtureHome(spec: Record<string, FixtureEntry> = {}): {home:
   }
   const home = join(root, "home");
   mkdirSync(home);
+  // rig skips a harness whose root dir is absent. A fixture HOME has every harness installed; a test removes a dir to skip one.
+  for (const dir of HARNESS_ROOTS) mkdirSync(join(home, dir), { recursive: true });
 
   const path = (rel) => {
     if (isAbsolute(rel)) throw new Error(`fixture-home: path must be home-relative: ${rel}`);
