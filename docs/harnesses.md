@@ -4,7 +4,7 @@ This page lists every directory each harness reads, every path rig writes, and e
 
 ## Placement and shared terms
 
-- **Installed harnesses only.** rig writes for a harness only when the `root` directory of its record exists.
+- **Installed harnesses only.** rig writes for a harness only when the `root` directory of its record exists and `skip_harnesses` does not name it ([Set up rig](./guide/01-setup.md#choose-active-harnesses)).
 
 - **Read dirs and dedupe.** `writable` says whether rig may write a skill copy there. Dedupe rules per harness: `none` lists every copy, `identical-bytes` collapses equal bytes, and `by-name` keeps only the first copy.
 - **Shadow warning.** When another copy outranks rig's copy by name and differs in bytes (`Cursor` and `Antigravity`), `rig doctor` warns because your copy shadows rig's copy. On `omp`, different bytes print a duplicate error instead.

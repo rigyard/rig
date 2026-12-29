@@ -32,7 +32,7 @@ To pin a Claude tier to an exact model id instead of an alias ([decision 0019](.
 
 ## Use other models on one machine
 
-The repo tables are defaults. To use other models on this machine, put the differences in two files outside git. Each entry replaces one repo value whole. Everything you leave out keeps the repo value ([decision 0028](../decisions/0028-local-model-choices-and-installed-harnesses.md) says why).
+The repo tables are defaults. The repo names no omp model, because omp model ids depend on your providers. rig writes no omp model until you name one for all four tiers. To use other models on this machine, put the differences in two files outside git. Each entry replaces one repo value whole. Everything you leave out keeps the repo value ([decision 0028](../decisions/0028-local-model-choices-and-installed-harnesses.md) says why).
 
 `~/.config/rig/models/tiers.json` picks the model of a tier on a harness:
 
@@ -40,7 +40,10 @@ The repo tables are defaults. To use other models on this machine, put the diffe
 {
   "schema": 1,
   "tiers": {
-    "cheap": {"omp": "opencode-go/glm-5.3-flash"}
+    "reason": {"omp": "my-provider/large-model"},
+    "strong": {"omp": "my-provider/large-model"},
+    "fast": {"omp": "my-provider/small-model"},
+    "cheap": {"omp": "my-provider/small-model"}
   }
 }
 ```
@@ -77,6 +80,6 @@ rig does not overwrite it. `rig plan` blocks with `E_ADOPT_MISMATCH` on the firs
 - Keep the value in the harness file: copy it into the two local files.
 - Take the value from rig: change the harness file to the rendered value.
 
-`rig models set` writes the checkout's `models/tiers.json`. It exits 2 while the overlay has `models/tiers.json`, so edit the local file by hand.
+`rig models set <tier> <model> --harness <h>` writes the local `tiers.json` when that file exists, or when the repo names no model for that tier and harness. Otherwise it writes the checkout's `models/tiers.json`.
 
 Next: [Read your usage](./08-stats.md).

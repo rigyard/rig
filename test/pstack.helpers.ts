@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { treeHash } from "../lib/tree.ts";
 import { makeFixtureHome } from "./helpers/fixture-home.ts";
-import { authoredEntry } from "./world.helpers.ts";
+import { authoredEntry, tiersWithOmp } from "./world.helpers.ts";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const BIN = join(ROOT, "bin/rig.ts");
@@ -51,6 +51,7 @@ export function setup({ home = {} } = {}) {
   for (const dir of ["models", "targets", "packs/core"]) {
     for (const f of filesUnder(join(ROOT, dir))) spec[`rig/${dir}/${f.path}`] = { content: f.bytes, mode: f.mode };
   }
+  spec["rig/models/tiers.json"] = json(tiersWithOmp());
   const fx = makeFixtureHome({ ...spec, ...home });
   const root = fx.path("rig");
   const lock = { schema: 2, core: { tree: treeHash(filesUnder(join(root, "packs/core")), { core: true }), candidate: null }, packs: stub.lock };

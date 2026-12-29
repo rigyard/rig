@@ -41,4 +41,13 @@ describe("a harness whose root dir is absent", () => {
     assert.ok(!existsSync(s.fx.path(".cursor")), "apply does not recreate the removed root");
     assert.match(s.rig(["plan"]).stdout, /^0 changes, 0 blocks$/m);
   });
+
+  test("is also skipped when the overlay skip_harnesses names an installed one", (t) => {
+    const s = setup({ home: { ".config/rig/rig.json": '{"schema": 2, "skip_harnesses": ["cursor"]}\n' } });
+    t.after(() => s.fx.cleanup());
+    const p = s.rig(["plan"]);
+    assert.equal(p.code, 0, p.stdout + p.stderr);
+    assert.match(p.stdout, /^info absent cursor harness: skip_harnesses names it$/m);
+    assert.doesNotMatch(p.stdout, /^create +\S+ +cursor /m);
+  });
 });

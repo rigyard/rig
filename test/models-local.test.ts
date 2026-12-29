@@ -7,13 +7,15 @@ import type { TestContext } from "node:test";
 import { fixtureText, modelsHome } from "./models-cmd.helpers.ts";
 import { baseRoles } from "./models.helpers.ts";
 import { json, setup } from "./pstack.helpers.ts";
+import { baseJson } from "./world.helpers.ts";
 
 const CONFIG = "modelRoles:\n  task: old/model:auto\n  advisor: old/model:medium\n  plan: old/model:high\n  default: old/model\n";
 const TIERS = { schema: 1, tiers: { fast: { omp: "local/fast" }, strong: { omp: "local/strong" }, reason: { omp: "local/reason" }, cheap: { omp: "local/cheap" } } };
 const ROLES = { schema: 1, consumers: { omp: { default: ["cheap"] } } };
 
-function home(t: TestContext, files: Record<string, string>) {
-  const s = setup({ home: files });
+/** `shipped` keeps this repo's tiers.json, which names no omp model. */
+function home(t: TestContext, files: Record<string, string>, shipped = false) {
+  const s = setup({ home: shipped ? { "rig/models/tiers.json": json(baseJson("models/tiers.json")), ...files } : files });
   t.after(() => s.fx.cleanup());
   return s;
 }
@@ -68,5 +70,24 @@ describe("local model choices", () => {
     assert.equal(s.read(".claude/agents/reviewer.md"), fixtureText("claude-agents/reviewer.md"));
     assert.match(s.read(".claude/rules/orchestration.md"), /^\| reviewer +\| Bravo, high, read-only/m);
     assert.match(s.rig(["plan"]).stdout, /^0 changes, 0 blocks$/m);
+  });
+
+  test("rig models set creates the local file for a harness the repo names no model for, tier by tier", (t) => {
+    const s = home(t, { ".omp/agent/config.yml": "symbolPreset: ascii\n" }, true);
+    const repo = s.read("rig/models/tiers.json");
+    for (const tier of ["reason", "strong", "fast", "cheap"]) {
+      const r = s.rig(["models", "set", tier, `local/${tier}`, "--harness", "omp"]);
+      assert.equal(r.code, 0, `${tier}: ${r.stdout}${r.stderr}`);
+    }
+    assert.equal(s.read("rig/models/tiers.json"), repo);
+    assert.equal(JSON.parse(s.read(".config/rig/models/tiers.json")).tiers.cheap.omp, "local/cheap");
+    assert.match(s.read(".omp/agent/pstack-models.md"), /^swarm workers: local\/fast:medium$/m);
+  });
+
+  test("the repo names no omp model, so a config.yml stays unmanaged", (t) => {
+    const s = home(t, { ".omp/agent/config.yml": CONFIG }, true);
+    const a = s.rig(["apply"]);
+    assert.equal(a.code, 0, a.stdout + a.stderr);
+    assert.equal(s.read(".omp/agent/config.yml"), CONFIG);
   });
 });

@@ -407,6 +407,7 @@ export function writeConfig(root: string, rel: string, bytes: Uint8Array | null,
   if (typeof rel !== "string" || rel === "" || path.isAbsolute(rel) || rel.split(/[\\/]/).some((s) => s === ".." || s === "")) {
     throw rigError("E_CONTAINMENT", `bad config path: ${rel}`, String(rel));
   }
+  if (bytes !== null) fs.mkdirSync(root, { recursive: true });
   const rr = fs.realpathSync.native(root);
   const abs = path.join(rr, rel);
   if (!inside(rr, realish(path.dirname(abs)))) throw rigError("E_CONTAINMENT", `${rel} resolves outside ${root}`, rel);

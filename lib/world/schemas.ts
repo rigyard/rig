@@ -83,6 +83,7 @@ const rigRec = S.rec(
   {
     schema: S.lit(2),
     harnesses: S.arr(id(), { unique: true, union: true }),
+    skip_harnesses: S.arr(id(), { unique: true, union: true }),
     packs: S.map(packEntry, { key: packName() }),
     aliases: S.map(id(), { key: id() }),
     fill: S.map(fillValue, { key: text(), vals: { triggers: { ...fillValue, union: true } } }),

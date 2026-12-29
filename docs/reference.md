@@ -65,7 +65,7 @@ Read [SECURITY.md](../SECURITY.md) for vulnerability reporting and threat-model 
 
 ## Customize with an overlay
 
-Put personal additions in `~/.config/rig`. The overlay adds packs, extra `fill` triggers, harness records outside the repo list, aliases, private terms, and empty model cells, and may enable `metrics.session_hook`. It may also replace a tier cell or a role ([Use other models on one machine](./guide/07-models.md#use-other-models-on-one-machine)). Any other attempt to overwrite a key set by the repo fails with `E_OVERLAY_CONFLICT`. Because `~/.config/rig` lives outside the checkout, `git pull` leaves your customizations intact ([Make it yours](./guide/09-make-it-yours.md)).
+Put personal additions in `~/.config/rig`. The overlay adds packs, extra `fill` triggers, harness records outside the repo list, aliases, private terms, and empty model cells, and may enable `metrics.session_hook`. It may also add `skip_harnesses`, and replace a tier cell or a role ([Use other models on one machine](./guide/07-models.md#use-other-models-on-one-machine)). Any other attempt to overwrite a key set by the repo fails with `E_OVERLAY_CONFLICT`. Because `~/.config/rig` lives outside the checkout, `git pull` leaves your customizations intact ([Make it yours](./guide/09-make-it-yours.md)).
 
 ## Install notes and development
 

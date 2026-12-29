@@ -64,6 +64,13 @@ export const rigJson = (changes: Record<string, unknown> = {}) => ({ ...baseJson
 /** The pack entries of this repo's rig.lock.json, for a fixture that copies the packs rig.json lists. */
 export const repoLockPacks = () => JSON.parse(readFileSync(join(ROOT, "rig.lock.json"), "utf8")).packs;
 
+/** This repo's tiers.json plus placeholder omp models. The repo names none, so a test of the omp surfaces adds them. */
+export function tiersWithOmp() {
+  const tiers = baseJson("models/tiers.json");
+  for (const [tier, row] of Object.entries(tiers.tiers) as [string, Record<string, string>][]) row.omp = `test/omp-${tier}`;
+  return tiers;
+}
+
 const enc = new TextEncoder();
 
 /** The lock entry of an authored fixture pack: no vendored paths, and the tree of its files (text or bytes). */

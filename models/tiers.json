@@ -49,29 +49,25 @@
       "antigravity": "pro",
       "claude": "fable",
       "codex": "gpt-6-astra",
-      "cursor": "claude-opus-5-5",
-      "omp": "opencode-go/glm-5.3"
+      "cursor": "claude-opus-5-5"
     },
     "strong": {
       "antigravity": "pro",
       "claude": "opus",
       "codex": "gpt-6.1-sol",
-      "cursor": "claude-opus-5-5",
-      "omp": "opencode-go/glm-5.3"
+      "cursor": "claude-opus-5-5"
     },
     "fast": {
       "antigravity": "flash",
       "claude": "sonnet",
       "codex": "gpt-6.1-terra",
-      "cursor": "claude-sonnet-5-5",
-      "omp": "opencode-go/glm-5.3-flash"
+      "cursor": "claude-sonnet-5-5"
     },
     "cheap": {
       "antigravity": "flash_lite",
       "claude": "haiku",
       "codex": "gpt-6-luna",
-      "cursor": "claude-haiku-5-5",
-      "omp": "opencode-go/glm-5.3"
+      "cursor": "claude-haiku-5-5"
     }
   }
 }

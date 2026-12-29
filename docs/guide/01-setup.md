@@ -57,7 +57,13 @@ rig skips a harness that is not installed. It checks the `root` directory of the
 info absent codex harness: ~/.codex does not exist, so rig skips it
 ```
 
-You do not have to edit `rig.json` for each machine. If you installed a harness and rig still skips it, start the harness once so it creates its directory. To stop rig from writing to a harness that is installed, remove it from `harnesses` in your checkout `rig.json` (overlays cannot remove repo entries).
+You do not have to edit `rig.json` for each machine. If you installed a harness and rig still skips it, start the harness once so it creates its directory. To leave an installed harness alone on this machine, name it in `~/.config/rig/rig.json`:
+
+```json
+{"schema": 2, "skip_harnesses": ["cursor"]}
+```
+
+If rig wrote files for that harness before, the next `rig apply` moves them to the backup directory, and `rig apply --undo <run-id>` restores them.
 
 To use other models than the repo defaults on this machine, see [Use other models on one machine](./07-models.md#use-other-models-on-one-machine).
 
@@ -70,7 +76,7 @@ rig plan: E_OVERLAY_CONFLICT ~/.config/rig/rig.json: harnesses[0]: the repo alre
 `rig doctor` reads your environment without writing any files. With all six harnesses installed and no rig files yet:
 
 ```text
-info  drift    277 changes pending; rig plan lists them
+info  drift    276 changes pending; rig plan lists them
 info  evidence untested 61, helps 0, no-effect 0, hurts 0, safety 0 (no evidence.json)
 0 errors, 0 warnings
 ```

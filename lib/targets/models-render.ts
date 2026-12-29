@@ -82,6 +82,11 @@ function renderSurface(input: ModelRenderInput, src: Source, out: Out, cells: Ma
     const code = (e as {code?: unknown})?.code;
     if (typeof code !== "string") throw e;
     const message = (e as Error).message;
+    // A person sets the models of a harness one tier at a time, so a missing one is not an error.
+    if ((e as {noModel?: boolean}).noModel && input.world.localTiers) {
+      out.info.push(`absent ${h} ${unit}: ${message.slice(code.length + 2)}, so ${s.path} does not render`);
+      return;
+    }
     return fail(code, message.startsWith(`${code}: `) ? message.slice(code.length + 2) : message);
   }
   const roles = Object.keys(input.world.roles?.consumers?.[s.consumer] ?? {});

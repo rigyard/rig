@@ -25,6 +25,7 @@ export type Scope = "machine-hidden"|"project"|"hybrid";
 export type RigConfig = {
   schema: 2;
   harnesses: string[];
+  skip_harnesses?: string[];
   /** no scope: machine-hidden */
   packs: Record<string, {scope?: Scope, projects?: string[], harnesses?: string[], channel?: Record<string, "plugin">}>;
   aliases: Record<string, string>;
@@ -167,8 +168,10 @@ export type World = {
   config: RigConfig;
   /** harnesses that rig.json names and whose target root dir is absent; config.harnesses omits them */
   skipped?: string[];
-  /** the tier cells of the overlay models/tiers.json, so `rig models` can name their source */
-  localTiers?: Tiers["tiers"];
+  /** the overlay models/tiers.json, when it exists: `rig models` names it as a source and `rig models set` writes it */
+  localTiers?: Partial<Tiers>;
+  /** where the overlay root is or would be */
+  overlayDir?: string;
   /** including core */
   packs: Map<string, Pack>;
   /** only the harnesses rig.json names */
@@ -324,6 +327,8 @@ export function loadWorld(env: NodeJS.ProcessEnv): World {
       if (!config.harnesses.includes(h)) throw schemaError(`${h} is not in rig.json harnesses`, file, `${path}[${i}]`);
     });
 
+  knownHarness(config.skip_harnesses, cfgFile("skip_harnesses", 0), "skip_harnesses");
+
   // Packs: core plus every listed pack, each from exactly one root. Scope choice against pack.json scopes.
   const packs = new Map([["core", { name: "core", root: "repo", manifest: structuredClone(CORE_MANIFEST), files: coreFiles }]]);
   for (const [name, entry] of Object.entries(config.packs)) {
@@ -361,7 +366,7 @@ export function loadWorld(env: NodeJS.ProcessEnv): World {
   // Models, locks, acks.
   const roles = mergedFile("models/roles.json", ROLES, ROLES_OVERLAY);
   const tiers = mergedFile("models/tiers.json", TIERS_FILE, TIERS_OVERLAY);
-  const localTiers = inOverlay("models/tiers.json") ? readConfig(O("models/tiers.json"), oname("models/tiers.json"), TIERS_OVERLAY).tiers : undefined;
+  const localTiers = inOverlay("models/tiers.json") ? readConfig(O("models/tiers.json"), oname("models/tiers.json"), TIERS_OVERLAY) : undefined;
   const repoLock = { ...emptyLock(), ...readConfig(R("rig.lock.json"), "rig.lock.json", LOCK, { optional: true }) };
   const overLock = inOverlay("rig.lock.json") ? { ...emptyLock(), ...readConfig(O("rig.lock.json"), oname("rig.lock.json"), LOCK) } : null;
   const acks = [
@@ -408,9 +413,10 @@ export function loadWorld(env: NodeJS.ProcessEnv): World {
   for (const k of Object.keys(env)) if (MODEL_ENV.test(k)) names.add(k);
   const vars = Object.fromEntries([...names].sort().map((n) => [n, env[n]]));
 
-  // A harness whose root dir is absent is not installed, so no step plans for it. The filter runs after validation:
-  // rig.json and packs may name such a harness.
+  // No step plans for a harness that skip_harnesses names or whose root dir is absent. The filter runs after
+  // validation: rig.json and packs may name such a harness.
   const skipped: string[] = config.harnesses.filter((h: string) => {
+    if (config.skip_harnesses?.includes(h)) return true;
     const root = targets.get(h).root;
     return root !== undefined && !existsSync(expandHome(root, home));
   });
@@ -425,6 +431,7 @@ export function loadWorld(env: NodeJS.ProcessEnv): World {
     config: { ...config, harnesses: installed },
     skipped,
     localTiers,
+    overlayDir: overlayRoot,
     packs,
     targets,
     roles,

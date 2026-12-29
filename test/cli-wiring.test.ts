@@ -12,7 +12,7 @@ import { treeHash } from "../lib/tree.ts";
 import { makeFixtureHome } from "./helpers/fixture-home.ts";
 import { makeStubs } from "./helpers/stubs.ts";
 import { cleanup as rmScratch, makeRepo, MIT_TEXT, scratch } from "./lock.helpers.ts";
-import { authoredEntry, repoLockPacks } from "./world.helpers.ts";
+import { authoredEntry, repoLockPacks, tiersWithOmp } from "./world.helpers.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const BIN = join(ROOT, "bin/rig.ts");
@@ -458,7 +458,7 @@ describe("rig models", () => {
   });
 
   test("set changes exactly one value in models/tiers.json of the fixture root, and nothing else", (t) => {
-    const s = setup();
+    const s = setup({ edit: (root) => writeFileSync(join(root, "models/tiers.json"), `${JSON.stringify(tiersWithOmp(), null, 2)}\n`) });
     t.after(() => s.fx.cleanup());
     const file = join(s.root, "models/tiers.json");
     const beforeText = readFileSync(file, "utf8");
@@ -487,16 +487,15 @@ describe("rig models", () => {
     assert.match(readFileSync(s.fx.path(".claude/agents/rig-agent.md"), "utf8"), /^model: "model-z"$/m, "the model of rig-agent follows the strong tier");
   });
 
-  test("set refuses when the overlay has models/tiers.json: exit 2, the repo file keeps its bytes", (t) => {
-    // world.tiers is repo plus overlay, merged; writing it back would copy overlay values into the repo file.
+  test("set writes the overlay when it has models/tiers.json: the repo file keeps its bytes", (t) => {
     const s = setup({ home: { ".config/rig/models/tiers.json": `${JSON.stringify({ schema: 1, tiers: { strong: { "private-h": "model-p" } } }, null, 2)}\n` } });
     t.after(() => s.fx.cleanup());
-    assert.equal(s.rig(["models"]).code, 0, "the overlay loads");
-    const before = s.fx.snapshot();
+    const read = (rel: string) => readFileSync(s.fx.path(rel), "utf8");
+    const repo = read("rig/models/tiers.json");
     const r = s.rig(["models", "set", "strong", "model-z", "--harness", "claude"]);
-    assert.equal(r.code, 2, r.stderr);
-    assert.match(r.stderr, /^rig models: E_USAGE the overlay has models\/tiers\.json/);
-    assert.deepEqual(changed(before, s.fx.snapshot()), []);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(read("rig/models/tiers.json"), repo);
+    assert.deepEqual(JSON.parse(read(".config/rig/models/tiers.json")).tiers.strong, { "private-h": "model-p", claude: "model-z" });
   });
 
   test("set with an unknown harness or tier exits 2 and writes nothing", (t) => {

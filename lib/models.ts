@@ -59,7 +59,7 @@ function modelOf(tiers, tier, harness) {
   const row = tiers.tiers?.[tier];
   if (!row) fail("E_SCHEMA", `tiers.json: unknown tier ${tier}`);
   const v = row[harness];
-  if (v === undefined) fail("E_SCHEMA", `tiers.json: tier ${tier} has no value for harness ${harness}`);
+  if (v === undefined) fail("E_SCHEMA", `tiers.json: tier ${tier} has no value for harness ${harness}`, { noModel: true });
   if (typeof v === "string") return { model: v, display: capitalise(v), pinned: false };
   if (v && typeof v.id === "string") return { model: v.id, display: v.display ?? capitalise(v.id), pinned: true };
   fail("E_SCHEMA", `tiers.json: tier ${tier} on ${harness} is neither a string nor {id, display}`);
@@ -173,7 +173,7 @@ function deepFreeze(v) {
  *   bytes: the new models/tiers.json in canonical form. write(): writes them to models/tiers.json of the repo root,
  *   world.roots.repo (World does not record which root defines tiers.json; v0 assumes the repo root).
  */
-export function setTier(world: object, tier: string, model: string, harness: string): {world: object, bytes: Uint8Array, write: () => void} {
+export function setTier(world: object, tier: string, model: string, harness: string): {world: object, bytes: Uint8Array, local: boolean, write: () => void} {
   if (!world.targets.has(harness)) fail("E_USAGE", `unknown harness ${harness}`);
   if (!Object.hasOwn(world.tiers.tiers ?? {}, tier)) fail("E_USAGE", `unknown tier ${tier}`);
   if (typeof model !== "string" || !model.trim() || model !== model.trim() || /\s/.test(model)) {
@@ -183,11 +183,17 @@ export function setTier(world: object, tier: string, model: string, harness: str
   const old = next.tiers[tier][harness];
   next.tiers[tier][harness] = old && typeof old === "object" ? { ...old, id: model } : model;
   const bytes = new TextEncoder().encode(JSON.stringify(next, null, 2) + "\n");
+  // A local tiers file, or a harness the repo names no model for, makes this a choice of this machine.
+  const local = world.localTiers !== undefined || old === undefined;
+  const mine = local ? structuredClone(world.localTiers ?? { schema: 1 }) : undefined;
+  if (mine) ((mine.tiers ??= {})[tier] ??= {})[harness] = next.tiers[tier][harness];
   return {
-    world: Object.freeze({ ...world, tiers: deepFreeze(next) }),
+    world: Object.freeze({ ...world, tiers: deepFreeze(next), localTiers: mine && deepFreeze(mine) }),
     bytes,
+    local,
     write() {
-      writeConfig(world.roots.repo, "models/tiers.json", bytes);
+      if (!local) return writeConfig(world.roots.repo, "models/tiers.json", bytes);
+      writeConfig(world.overlayDir, "models/tiers.json", new TextEncoder().encode(JSON.stringify(mine, null, 2) + "\n"));
     },
   };
 }
@@ -208,7 +214,7 @@ export function effective(world: object): {harness: string, tier: string, model:
     for (const [tier, row] of Object.entries(world.tiers.tiers)) {
       if (!Object.hasOwn(row, harness)) continue;
       const { model, pinned } = modelOf(world.tiers, tier, harness);
-      const source = (world as World).localTiers?.[tier]?.[harness] === undefined ? "tiers.json" : "local tiers.json";
+      const source = (world as World).localTiers?.tiers?.[tier]?.[harness] === undefined ? "tiers.json" : "local tiers.json";
       if (pinned && source === "tiers.json") {
         rows.push({ harness, tier, model, source: "pinned id" });
         continue;

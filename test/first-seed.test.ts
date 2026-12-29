@@ -137,7 +137,7 @@ describe("the first seed over the committed config", () => {
     const files = [".claude/agents", ".codex/agents", ".cursor/agents", ".gemini/config/agents"].flatMap((d) =>
       readdirSync(join(run.h1.home, d)).map((f) => `${d}/${f}`));
     assert.deepEqual(files.map((f) => f.split("/").pop()!.replace(/\.(md|toml)$/, "")).sort(), ["rig-agent", "rig-agent", "rig-agent", "rig-agent", "rig-janitor", "rig-janitor", "rig-janitor", "rig-janitor"]);
-    for (const f of [...files, ".claude/rules/pstack-models.md", ".codex/pstack-models.md", ".cursor/rules/pstack-models.mdc", ".omp/agent/pstack-models.md"]) {
+    for (const f of [...files, ".claude/rules/pstack-models.md", ".codex/pstack-models.md", ".cursor/rules/pstack-models.mdc"]) {
       assert.doesNotMatch(readFileSync(join(run.h1.home, f), "utf8"), /xhigh|-fast\b|\bfast mode\b/, f);
     }
     for (const [h, hub] of [["claude", "~/.claude/skills/craft/hub.md"], ["codex", "~/.agents/skills/craft/hub.md"], ["cursor", "~/.agents/skills/craft/hub.md"], ["antigravity", "~/.agents/skills/craft/hub.md"]]) {

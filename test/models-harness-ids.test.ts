@@ -1,7 +1,7 @@
-// Every model id that tiers.json names for Codex, Cursor and omp is in the snapshot of that harness's model list, and
+// Every model id that tiers.json names for Codex and Cursor is in the snapshot of that harness's model list, and
 // every harness gets a pstack role table that holds only ids from the snapshot. This test checks the committed snapshot
 // test/fixtures/harness-models/listed.json. It does not call the harness CLIs. `node scripts/refresh-harness-models.ts`
-// captures the three lists again into the snapshot, so a harness release that drops an id fails here after the refresh.
+// captures the two lists again into the snapshot, so a harness release that drops an id fails here after the refresh.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { describe, test } from "node:test";
 import { repoJson, ROOT, setup } from "./pstack.helpers.ts";
 
 const LISTED = JSON.parse(readFileSync(join(ROOT, "test/fixtures/harness-models/listed.json"), "utf8"));
-const TABLES = { codex: ".codex/pstack-models.md", cursor: ".cursor/rules/pstack-models.mdc", omp: ".omp/agent/pstack-models.md" };
+const TABLES = { codex: ".codex/pstack-models.md", cursor: ".cursor/rules/pstack-models.mdc" };
 
 /** The role -> value tokens of a rendered table, without the frontmatter and the budget line. */
 function roleTokens(text: string): Map<string, string[]> {
@@ -23,10 +23,10 @@ function roleTokens(text: string): Map<string, string[]> {
 }
 
 describe("harness model ids", () => {
-  test("every tier id of Codex, Cursor and omp is listed by that harness, with every rung of its ladder", () => {
+  test("every tier id of Codex and Cursor is listed by that harness, with every rung of its ladder", () => {
     const { tiers, ladders } = repoJson("models/tiers.json");
     for (const [tier, row] of Object.entries(tiers) as [string, Record<string, string>][]) {
-      for (const h of ["codex", "cursor", "omp"]) {
+      for (const h of ["codex", "cursor"]) {
         assert.equal(typeof row[h], "string", `tier ${tier} names a ${h} model`);
         if (h === "cursor") {
           for (const rung of ladders.cursor) assert.ok(LISTED.cursor.ids.includes(`${row.cursor}-${rung}`), `cursor ${row.cursor}-${rung} is listed`);
@@ -52,11 +52,7 @@ describe("harness model ids", () => {
       for (const [role, tokens] of roles) {
         for (const token of tokens) {
           if (h === "cursor") assert.ok(LISTED.cursor.ids.includes(token), `${role}: cursor ${token} is listed`);
-          else if (h === "omp") {
-            const [model, effort] = token.split(":");
-            assert.ok(LISTED.omp.ids.includes(model), `${role}: omp ${model} is listed`);
-            assert.ok(LISTED.omp.efforts.includes(effort), `${role}: omp effort ${effort} is listed`);
-          } else {
+          else {
             const [model, effort] = token.split(" ");
             assert.ok(LISTED.codex.ids.includes(model), `${role}: codex ${model} is listed`);
             assert.ok(LISTED.codex.efforts.includes(effort), `${role}: codex effort ${effort} is listed`);
@@ -102,7 +98,7 @@ describe("harness model ids", () => {
     });
   }
 
-  test("the Codex and omp tables pin the anchors: the operator defaults for the top tiers, the clamp at each ladder", (t) => {
+  test("the Codex table pins the anchors: the operator defaults for the top tiers, the clamp at each ladder", (t) => {
     const s = setup();
     t.after(() => s.fx.cleanup());
     assert.equal(s.rig(["apply"]).code, 0);
@@ -110,9 +106,6 @@ describe("harness model ids", () => {
     assert.deepEqual(codex.get("judgment and prose"), ["gpt-6.1-sol medium"]);
     assert.deepEqual(codex.get("hardest tasks"), ["gpt-6.1-sol medium"], "the shipped table names no xhigh");
     assert.deepEqual(codex.get("swarm workers"), ["gpt-6.1-terra medium"]);
-    const omp = roleTokens(s.read(TABLES.omp));
-    assert.deepEqual(omp.get("hardest tasks"), ["opencode-go/glm-5.3:medium"]);
-    assert.deepEqual(omp.get("swarm workers"), ["opencode-go/glm-5.3-flash:medium"]);
   });
 
   test("rig models set renders into the new tables and a second apply changes nothing", (t) => {
