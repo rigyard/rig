@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "name": "opencode",
+  "root": "~/.config/opencode",
+  "reads": {
+    "skills": [
+      {"path": "~/.config/opencode/skills", "writable": true, "dedupe": "by-name"},
+      {"path": "~/.agents/skills", "writable": false, "dedupe": "by-name"}
+    ],
+    "never_write": ["~/.config/opencode/opencode.json", "~/.config/opencode/opencode.jsonc"]
+  },
+  "units": {
+    "skill": {"frontmatter": "keep", "sidecar": null},
+    "command": {"dir": "~/.config/opencode/commands", "format": "md-frontmatter"},
+    "agent": null
+  },
+  "hide": {"method": "none"},
+  "instructions": {"path": "~/.config/opencode/AGENTS.md", "mode": "managed-block"},
+  "skill_prefix": "/",
+  "effort_syntax": "separate-key",
+  "model_surfaces": [],
+  "project_scope": null,
+  "hooks": {"session_end": null},
+  "transcripts": null
+}

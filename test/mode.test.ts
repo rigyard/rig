@@ -14,7 +14,7 @@ import { PACK, craftFiles, craftFixture, craftManifest, lockFor } from "./mode.h
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 /** The harnesses that the repo rig.json installs. */
-const HARNESSES = [...RENDER_HARNESSES, "antigravity"];
+const HARNESSES = [...RENDER_HARNESSES, "antigravity", "opencode"];
 const BIN = join(ROOT, "bin/rig.ts");
 type TargetRec = {reads: {skills: {path: string, dedupe: string}[]}, hide: {method: string, key?: string, file?: string, value?: unknown}};
 const RECORDS = new Map<string, TargetRec>(HARNESSES.map((h) => [h, JSON.parse(readFileSync(join(ROOT, `targets/${h}.json`), "utf8"))]));
@@ -563,6 +563,7 @@ describe("adapter, hide switch and placement", () => {
         const rec = record(h);
         if (!rec.reads.skills.some((d) => d.path === dir)) continue;
         const hide = rec.hide;
+        if (hide.method === "none") continue;
         const text = hide.method === "sidecar" ? (b.has(`${dir}/${name}/${hide.file}`) ? b.text(`${dir}/${name}/${hide.file}`) : "") : b.text(`${dir}/${name}/SKILL.md`);
         const on = hide.method === "sidecar" ? /allow_implicit_invocation: false/.test(text) : new RegExp(`^${hide.key}: ${hide.value}$`, "m").test(text);
         out.push([h, on]);
@@ -579,7 +580,7 @@ describe("adapter, hide switch and placement", () => {
         }
       }
     }
-    assert.deepEqual([...seen].sort(), [...HARNESSES].sort());
+    assert.deepEqual([...seen].sort(), HARNESSES.filter((h) => record(h).hide.method !== "none").sort());
     const auto = built({ rig: { auto: [`${PACK}/design-probe`] } });
     for (const dir of craftDirs(auto)) {
       for (const [h, on] of hiddenIn(auto, dir, "design-probe")) assert.ok(!on, `${dir}/design-probe on ${h}`);
@@ -632,7 +633,8 @@ describe("adapter, hide switch and placement", () => {
 
   // Antigravity reads only ~/.agents/skills, so craft must sit there. A pack whose leaves anchor craft in a dir of their own
   // gives codex (~/.codex/skills) or omp (~/.omp/agent/skills) a second craft.
-  const alone = ["claude", "cursor", "antigravity"];
+  // opencode writes only ~/.config/opencode/skills, so its craft never shares a dir with antigravity.
+  const alone = ["claude", "cursor", "antigravity", "opencode"];
   for (const h of alone) {
     test(`a vendored pack limited to ${h}: craft sits next to its leaves, no anchor dangles, one craft per harness`, () => {
       const b = built({ rig: { packs: { product: {}, [PACK]: { harnesses: [h] } }, fill: {}, disable: [] } });

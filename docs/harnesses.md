@@ -4,11 +4,21 @@ This page lists every directory each harness reads, every path rig writes, and e
 
 ## Placement and shared terms
 
+- **Installed harnesses only.** rig writes for a harness only when the `root` directory of its record exists and `skip_harnesses` does not name it ([Set up rig](./guide/01-setup.md#choose-active-harnesses)).
+
 - **Read dirs and dedupe.** `writable` says whether rig may write a skill copy there. Dedupe rules per harness: `none` lists every copy, `identical-bytes` collapses equal bytes, and `by-name` keeps only the first copy.
 - **Shadow warning.** When another copy outranks rig's copy by name and differs in bytes (`Cursor` and `Antigravity`), `rig doctor` warns because your copy shadows rig's copy. On `omp`, different bytes print a duplicate error instead.
 - **Placement and hide control.** rig picks the minimal set of writable directories so each enabled harness sees one copy (`E_READSET` if impossible). Every skill copy carries the hide keys of all reading harnesses unless the unit appears in `rig.json` `auto`.
 - **Mode skill and triggers.** `craft/` installs into every skill dir holding a vendored leaf (`~/.claude/skills` and `~/.agents/skills` by default). Frame triggers with no domain go into each harness's always-on `rig-frame` file using `~`-relative paths ([Run multi-step work with /craft](./guide/06-craft.md)).
 - **Never write and model surfaces.** Writing under a `never_write` glob raises `E_CONTAINMENT`. Model surfaces render per role (`frontmatter`, `whole`, `block`, `keys`, `agent`) only when `models/tiers.json` names a model for that harness ([Pick and swap models](./guide/07-models.md)). Antigravity declares `agent` only.
+
+## opencode
+
+- **Root:** `~/.config/opencode`.
+- **Read dirs:** `~/.config/opencode/skills` (writable) and `~/.agents/skills` (read-only), both dedupe `by-name`.
+- **Never write:** `~/.config/opencode/opencode.json` and `~/.config/opencode/opencode.jsonc`.
+- **Units:** Commands in `~/.config/opencode/commands/<name>.md`, managed frame block in `~/.config/opencode/AGENTS.md`. No hide control, agent or rule format.
+- **Model surfaces:** None. rig writes no model for opencode.
 
 ## Claude Code
 
@@ -44,7 +54,7 @@ This page lists every directory each harness reads, every path rig writes, and e
 ## Antigravity
 
 - **Read dirs:** `~/.gemini/skills`, `~/.gemini/antigravity-cli/skills`, `~/.gemini/config/skills`, `~/.gemini/antigravity-cli/builtin/skills`, and `~/.agents/skills` via `~/.gemini/config/skills.json` (read-only, dedupe `by-name`).
-- **Skills:** rig writes no separate skill folder; it manages `~/.gemini/config/skills.json` pointing cleanly with an absolute path to `~/.agents/skills` (which `Codex` writes). Running `[antigravity]` without a writer of `~/.agents/skills` fails with `E_READSET`.
+- **Skills:** rig writes no separate skill folder; it manages `~/.gemini/config/skills.json` pointing cleanly with an absolute path to `~/.agents/skills` (which `Codex` writes). Running `[antigravity]` without a writer of `~/.agents/skills` fails with `E_READSET`. When `rig.json` lists Codex but Codex is not installed, rig writes `~/.agents/skills` for Antigravity.
 - **Never write:** `~/.gemini/antigravity-cli/**`, `~/.gemini/GEMINI.md`, `~/.gemini/settings.json`, `~/.gemini/skills/**`, `~/.gemini/config/skills/**`, `~/.gemini/config/plugins/**`, and `~/.gemini/config/config.json`.
 - **Units:** Agents in `~/.gemini/config/agents/<name>.md` (`model` uses `inherit`, `flash`, `flash_lite`, or `pro`), rules in `~/.gemini/config/rules/<name>.md` (`trigger: "always_on"`), owned frame in `~/.gemini/config/rules/rig-frame.md`. No command format, no session hook, and no transcript reader.
 

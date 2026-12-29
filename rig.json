@@ -5,7 +5,8 @@
     "codex",
     "omp",
     "cursor",
-    "antigravity"
+    "antigravity",
+    "opencode"
   ],
   "packs": {
     "cli-for-agent": {},

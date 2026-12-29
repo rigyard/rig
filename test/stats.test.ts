@@ -391,7 +391,7 @@ describe("rig apply with metrics.session_hook (S5.5)", () => {
     assert.match(ends[1].hooks[0].command, / stats --record$/);
     const diff = changed(before, s.fx.snapshot()).filter((x) => !x.startsWith(STATE));
     assert.ok(diff.includes(".claude/settings.json"));
-    assert.deepEqual(diff.filter((x) => x.startsWith("rig/") || x.startsWith(".config/")), [], "the checkout and the overlay keep their bytes");
+    assert.deepEqual(diff.filter((x) => x.startsWith("rig/") || x.startsWith(".config/rig/")), [], "the checkout and the overlay keep their bytes");
   });
 
   test("an overlay false over the team's true removes rig's element and keeps the foreign one", (t) => {

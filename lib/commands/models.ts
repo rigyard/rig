@@ -1,6 +1,5 @@
 // rig models, and rig models set <tier> <model> --harness <h>.
 
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { effective, setTier } from "../models.ts";
 import { loadWorld } from "../world.ts";
@@ -49,13 +48,10 @@ export async function modelsCmd(a: ParsedArgs, env: NodeJS.ProcessEnv): Promise<
 
   const { tier, model } = a.args;
   const harness = /** @type {string} */ (a.flags.harness);
-  // world.tiers is repo plus overlay, merged. Writing it into the repo file would copy overlay values into git.
-  if (world.roots.overlay && existsSync(join(world.roots.overlay, "models/tiers.json"))) {
-    throw usage("the overlay has models/tiers.json, and rig models set would copy its values into the repo file; edit the file by hand, then run rig apply");
-  }
   const before = world.tiers.tiers?.[tier]?.[harness];
   const next = setTier(world, tier, model, harness);
-  process.stdout.write(`models/tiers.json: tiers.${tier}.${harness}: ${shown(before)} -> ${model}\n`);
+  const file = next.local ? join(world.overlayDir!, "models/tiers.json") : "models/tiers.json";
+  process.stdout.write(`${file}: tiers.${tier}.${harness}: ${before === undefined ? "none" : shown(before)} -> ${model}\n`);
   // One writer: the plan runs on the in-memory world, and tiers.json follows the plan that state.apply ran.
   const res = applyThenWrite(next.world, () => {
     next.write();

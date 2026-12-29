@@ -1,5 +1,6 @@
 // rig plan: the pipeline and the report. Writes nothing, logs nothing.
 
+import type { TargetRecord } from "../world.ts";
 import { loadWorld } from "../world.ts";
 import { findingLines, prepare } from "./shared.ts";
 import type { ParsedArgs } from "../commands.ts";
@@ -17,7 +18,10 @@ function harnessOf(world, op) {
   const records = [...world.targets.values()];
   const byRoot = records.find((t) => typeof t.root === "string" && under(t.root, op.path));
   if (byRoot) return byRoot.name;
-  return records.find((t) => t.reads.skills.some((d) => d.writable && under(d.path, op.path)))?.name ?? "";
+  // An installed harness names a shared dir first: a skipped one wrote nothing there on this machine.
+  const installed = world.config.harnesses.map((h: string) => world.targets.get(h));
+  const writes = (t: TargetRecord) => t.reads.skills.some((d) => d.writable && under(d.path, op.path));
+  return (installed.find(writes) ?? records.find(writes))?.name ?? "";
 }
 
 /**

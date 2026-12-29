@@ -34,11 +34,11 @@ In a checkout, say `Set up rig.`
 | State | `$XDG_STATE_HOME/rig` or `~/.local/state/rig` | `installed.json`, `journal/`, `backups/`, `log/rig.log`, `metrics.jsonl`, `cache/` | `rig apply`, `rig stats --record`, network pin/pack commands |
 | Data | `$XDG_DATA_HOME/rig` or `~/.local/share/rig` | `marketplace/` for Claude Code project packs | `rig apply` |
 
-Overlays can only add entries (`E_OVERLAY_CONFLICT` otherwise), except `metrics.session_hook` ([Make it yours](./09-make-it-yours.md)). State and data roots must stay inside `$HOME` (`E_STATE_ROOT` otherwise).
+Overlays can only add entries (`E_OVERLAY_CONFLICT` otherwise), except `metrics.session_hook`, tier cells and roles ([Make it yours](./09-make-it-yours.md)). State and data roots must stay inside `$HOME` (`E_STATE_ROOT` otherwise).
 
 ## Choose active harnesses
 
-`rig.json` enables all five shipped targets in `targets/`:
+`rig.json` enables all six shipped targets in `targets/`:
 
 ```text
 "harnesses": [
@@ -46,11 +46,26 @@ Overlays can only add entries (`E_OVERLAY_CONFLICT` otherwise), except `metrics.
   "codex",
   "omp",
   "cursor",
-  "antigravity"
+  "antigravity",
+  "opencode"
 ],
 ```
 
-Edit `harnesses` in your checkout `rig.json` to drop unused targets (overlays cannot remove repo entries).
+rig skips a harness that is not installed. It checks the `root` directory of the target record, for example `~/.codex` or `~/.cursor`. When the directory is absent, `rig plan` prints one info line and writes nothing for that harness:
+
+```text
+info absent codex harness: ~/.codex does not exist, so rig skips it
+```
+
+You do not have to edit `rig.json` for each machine. If you installed a harness and rig still skips it, start the harness once so it creates its directory. To leave an installed harness alone on this machine, name it in `~/.config/rig/rig.json`:
+
+```json
+{"schema": 2, "skip_harnesses": ["cursor"]}
+```
+
+If rig wrote files for that harness before, the next `rig apply` moves them to the backup directory, and `rig apply --undo <run-id>` restores them.
+
+To use other models than the repo defaults on this machine, see [Use other models on one machine](./07-models.md#use-other-models-on-one-machine).
 
 ```text
 rig plan: E_OVERLAY_CONFLICT ~/.config/rig/rig.json: harnesses[0]: the repo already lists this entry
@@ -58,7 +73,7 @@ rig plan: E_OVERLAY_CONFLICT ~/.config/rig/rig.json: harnesses[0]: the repo alre
 
 ## Run your first doctor
 
-`rig doctor` reads your environment without writing any files. On a fresh `HOME`:
+`rig doctor` reads your environment without writing any files. With all six harnesses installed and no rig files yet:
 
 ```text
 info  drift    276 changes pending; rig plan lists them

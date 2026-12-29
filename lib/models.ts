@@ -2,6 +2,7 @@
 // pinned ids with display names, and the effort syntax that fuses a model and an effort into one token.
 
 import { writeConfig } from "./fs.ts";
+import type { World } from "./world.ts";
 
 /** Canonical effort rungs, lowest first. */
 const RUNGS = ["low", "medium", "high", "xhigh", "max"];
@@ -58,7 +59,7 @@ function modelOf(tiers, tier, harness) {
   const row = tiers.tiers?.[tier];
   if (!row) fail("E_SCHEMA", `tiers.json: unknown tier ${tier}`);
   const v = row[harness];
-  if (v === undefined) fail("E_SCHEMA", `tiers.json: tier ${tier} has no value for harness ${harness}`);
+  if (v === undefined) fail("E_SCHEMA", `tiers.json: tier ${tier} has no value for harness ${harness}`, { noModel: true });
   if (typeof v === "string") return { model: v, display: capitalise(v), pinned: false };
   if (v && typeof v.id === "string") return { model: v.id, display: v.display ?? capitalise(v.id), pinned: true };
   fail("E_SCHEMA", `tiers.json: tier ${tier} on ${harness} is neither a string nor {id, display}`);
@@ -95,8 +96,8 @@ function effortOf(tiers, effort, harness) {
 function elementsOf(tiers, form, harness, where) {
   if (Array.isArray(form)) {
     if (Array.isArray(form[0])) return form.flatMap((f) => elementsOf(tiers, f, harness, where));
-    if (form.length !== 2 || typeof form[0] !== "string" || typeof form[1] !== "string") {
-      fail("E_SCHEMA", `roles.json ${where}: expected [tier, effort]`);
+    if (form.length < 1 || form.length > 2 || form.some((x) => typeof x !== "string")) {
+      fail("E_SCHEMA", `roles.json ${where}: expected [tier] or [tier, effort]`);
     }
     return [{ tier: form[0], effort: form[1] }];
   }
@@ -144,10 +145,12 @@ export function cellValues(world: object, surface: object, harness: string): {su
         return;
       }
       const { model, display } = modelOf(tiers, el.tier, harness);
-      const effort = effortOf(tiers, el.effort, harness);
+      // A role with no effort writes the bare model token, and no effort value: the harness keeps its own default.
+      const effort = el.effort === undefined ? undefined : effortOf(tiers, el.effort, harness);
       for (const field of fields) {
+        if (field === "effort" && effort === undefined) continue;
         const value =
-          field === "model" ? model : field === "effort" ? effort : field === "display" ? display : FUSE[syntax](model, effort);
+          field === "model" ? model : field === "effort" ? effort : field === "display" ? display : effort === undefined ? model : FUSE[syntax](model, effort);
         out.push(field === "display" ? { surface: 0, key, element, field, value, displays } : { surface: 0, key, element, field, value });
       }
     });
@@ -170,7 +173,7 @@ function deepFreeze(v) {
  *   bytes: the new models/tiers.json in canonical form. write(): writes them to models/tiers.json of the repo root,
  *   world.roots.repo (World does not record which root defines tiers.json; v0 assumes the repo root).
  */
-export function setTier(world: object, tier: string, model: string, harness: string): {world: object, bytes: Uint8Array, write: () => void} {
+export function setTier(world: object, tier: string, model: string, harness: string): {world: object, bytes: Uint8Array, local: boolean, write: () => void} {
   if (!world.targets.has(harness)) fail("E_USAGE", `unknown harness ${harness}`);
   if (!Object.hasOwn(world.tiers.tiers ?? {}, tier)) fail("E_USAGE", `unknown tier ${tier}`);
   if (typeof model !== "string" || !model.trim() || model !== model.trim() || /\s/.test(model)) {
@@ -180,11 +183,17 @@ export function setTier(world: object, tier: string, model: string, harness: str
   const old = next.tiers[tier][harness];
   next.tiers[tier][harness] = old && typeof old === "object" ? { ...old, id: model } : model;
   const bytes = new TextEncoder().encode(JSON.stringify(next, null, 2) + "\n");
+  // A local tiers file, or a harness the repo names no model for, makes this a choice of this machine.
+  const local = world.localTiers !== undefined || old === undefined;
+  const mine = local ? structuredClone(world.localTiers ?? { schema: 1 }) : undefined;
+  if (mine) ((mine.tiers ??= {})[tier] ??= {})[harness] = next.tiers[tier][harness];
   return {
-    world: Object.freeze({ ...world, tiers: deepFreeze(next) }),
+    world: Object.freeze({ ...world, tiers: deepFreeze(next), localTiers: mine && deepFreeze(mine) }),
     bytes,
+    local,
     write() {
-      writeConfig(world.roots.repo, "models/tiers.json", bytes);
+      if (!local) return writeConfig(world.roots.repo, "models/tiers.json", bytes);
+      writeConfig(world.overlayDir, "models/tiers.json", new TextEncoder().encode(JSON.stringify(mine, null, 2) + "\n"));
     },
   };
 }
@@ -198,20 +207,21 @@ function aliasEnv(alias) {
  * The effective table per harness with the source of each value. An env override applies to Claude aliases
  * only; a pinned id is never overridden.
  */
-export function effective(world: object): {harness: string, tier: string, model: string, source: "tiers.json"|"pinned id"|"env override", env?: string}[] {
+export function effective(world: object): {harness: string, tier: string, model: string, source: "tiers.json"|"local tiers.json"|"pinned id"|"env override", env?: string}[] {
   const rows = [];
   const vars = world.vars ?? {};
   for (const harness of world.targets.keys()) {
     for (const [tier, row] of Object.entries(world.tiers.tiers)) {
       if (!Object.hasOwn(row, harness)) continue;
       const { model, pinned } = modelOf(world.tiers, tier, harness);
-      if (pinned) {
+      const source = (world as World).localTiers?.tiers?.[tier]?.[harness] === undefined ? "tiers.json" : "local tiers.json";
+      if (pinned && source === "tiers.json") {
         rows.push({ harness, tier, model, source: "pinned id" });
         continue;
       }
       const env = harness === "claude" ? aliasEnv(model) : null;
       if (env && vars[env]) rows.push({ harness, tier, model: vars[env], source: "env override", env });
-      else rows.push({ harness, tier, model, source: "tiers.json" });
+      else rows.push({ harness, tier, model, source });
     }
   }
   return rows;

@@ -27,10 +27,10 @@ describe("loadWorld on the repo's own data", () => {
   test("loads, merges nothing, and returns a frozen world", () =>
     withFixture({}, (fx) => {
       const w = fx.load();
-      assert.deepEqual(w.config.harnesses, ["claude", "codex", "omp", "cursor", "antigravity"]);
+      assert.deepEqual(w.config.harnesses, ["claude", "codex", "omp", "cursor", "antigravity", "opencode"]);
       assert.deepEqual(w.config.aliases, {});
       assert.deepEqual([...w.packs.keys()], ["core", "cli-for-agent", "cursor-team-kit", "product", "pstack"]);
-      assert.deepEqual([...w.targets.keys()], ["claude", "codex", "omp", "cursor", "antigravity"]);
+      assert.deepEqual([...w.targets.keys()], ["claude", "codex", "omp", "cursor", "antigravity", "opencode"]);
       assert.deepEqual(Object.keys(w.terms), ["ask-user", "subagent"]);
       assert.equal(w.now.toISOString(), NOW);
       assert.deepEqual(w.locks, { repo: { schema: 2, core: null, packs: {} }, overlay: null });
@@ -63,8 +63,8 @@ describe("loadWorld on the repo's own data", () => {
       assert.deepEqual(Object.fromEntries(Object.entries(tiers).map(([t, row]) => [t, row.claude])),
         { reason: "fable", strong: "opus", fast: "sonnet", cheap: "haiku" });
       for (const [t, row] of Object.entries(tiers)) {
-        assert.deepEqual(Object.keys(row).sort(), ["antigravity", "claude", "codex", "cursor", "omp"], t);
-        for (const h of ["antigravity", "codex", "cursor", "omp"]) assert.match(row[h], /^[^\s]+$/, `${t} ${h}`);
+        assert.deepEqual(Object.keys(row).sort(), ["antigravity", "claude", "codex", "cursor"], t);
+        for (const h of ["antigravity", "codex", "cursor"]) assert.match(row[h], /^[^\s]+$/, `${t} ${h}`);
       }
     }));
 
@@ -190,7 +190,7 @@ describe("overlay merge adds only", () => {
       assert.equal(w.packs.get("mine").root, "overlay");
       assert.deepEqual(w.config.fill, { "eng:ground": "mine/notes" });
       assert.deepEqual(w.config.private_terms, ["acme-internal"]);
-      assert.deepEqual(w.tiers.tiers.strong, { antigravity: "pro", claude: "opus", codex: "gpt-6.1-sol", cursor: "claude-opus-5-5", omp: "opencode-go/glm-5.3", acme: "<provider>/<model-a>" });
+      assert.deepEqual(w.tiers.tiers.strong, { antigravity: "pro", claude: "opus", codex: "gpt-6.1-sol", cursor: "claude-opus-5-5", acme: "<provider>/<model-a>" });
       assert.equal(w.roots.overlay, fx.path(".config/rig"));
     }));
   test("adds a scope choice to a repo pack entry that has none", () =>
@@ -222,10 +222,19 @@ describe("overlay merge adds only", () => {
     }, "E_OVERLAY_CONFLICT", { path: "fill.triggers[0]" }));
   test("a list entry the repo already has", () =>
     loads({ overlay: { "rig.json": { schema: 2, harnesses: ["claude"] } } }, "E_OVERLAY_CONFLICT", { path: "harnesses[0]" }));
-  test("a tier cell the repo sets", () =>
-    loads({ overlay: { "models/tiers.json": { schema: 1, tiers: { strong: { claude: "sonnet" } } } } }, "E_OVERLAY_CONFLICT", { path: "tiers.strong.claude" }));
-  test("a role the repo sets", () =>
-    loads({ overlay: { "models/roles.json": { schema: 1, consumers: { fleet: { reviewer: ["fast", "low"] } } } } }, "E_OVERLAY_CONFLICT", { path: "consumers.fleet.reviewer" }));
+  test("a tier cell and a role the repo sets take the overlay value", () =>
+    withFixture({
+      overlay: {
+        "models/tiers.json": { schema: 1, tiers: { strong: { claude: "sonnet" } } },
+        "models/roles.json": { schema: 1, consumers: { fleet: { reviewer: ["fast"] } } },
+      },
+    }, (fx) => {
+      const w = fx.load();
+      assert.equal(w.tiers.tiers.strong.claude, "sonnet");
+      assert.deepEqual(w.roles.consumers.fleet.reviewer, ["fast"]);
+    }));
+  test("an effort ladder the repo sets", () =>
+    loads({ overlay: { "models/tiers.json": { schema: 1, ladders: { omp: ["low"] } } } }, "E_OVERLAY_CONFLICT", { path: "ladders.omp" }));
 });
 
 describe("scope modes", () => {

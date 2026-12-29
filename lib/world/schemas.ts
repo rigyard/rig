@@ -83,6 +83,7 @@ const rigRec = S.rec(
   {
     schema: S.lit(2),
     harnesses: S.arr(id(), { unique: true, union: true }),
+    skip_harnesses: S.arr(id(), { unique: true, union: true }),
     packs: S.map(packEntry, { key: packName() }),
     aliases: S.map(id(), { key: id() }),
     fill: S.map(fillValue, { key: text(), vals: { triggers: { ...fillValue, union: true } } }),
@@ -161,11 +162,12 @@ export const TARGET = S.rec(
 // models/roles.json and models/tiers.json
 
 const tierEffort = S.fn((v, fail, sub) => {
-  if (!Array.isArray(v) || v.length !== 2) fail("expected [tier, effort]");
-  return [sub(S.enum(TIERS), v[0], 0), sub(text(), v[1], 1)];
+  if (!Array.isArray(v) || v.length < 1 || v.length > 2) fail("expected [tier] or [tier, effort]");
+  const tier = sub(S.enum(TIERS), v[0], 0);
+  return v.length === 1 ? [tier] : [tier, sub(text(), v[1], 1)];
 });
 
-/** [tier, effort] | [[tier, effort], ...] | {literal} | {all, <harness>: form or passthrough literal} */
+/** [tier] (no effort) | [tier, effort] | [[tier, effort], ...] | {literal} | {all, <harness>: form or passthrough literal} */
 const roleValue = S.fn(function form(v, fail, sub) {
   if (Array.isArray(v)) {
     if (v.length > 0 && v.every(Array.isArray)) return v.map((x, i) => sub(tierEffort, x, i));

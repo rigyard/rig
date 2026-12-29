@@ -1,6 +1,6 @@
 # AGENTS.md
 
-rig compiles one Git-pinned stack of skills, workflows, hooks, triggers, and model tiers into Claude Code, Codex, omp, Cursor, and Antigravity.
+rig compiles one Git-pinned stack of skills, workflows, hooks, triggers, and model tiers into Claude Code, Codex, omp, Cursor, Antigravity, and opencode.
 
 ## Set up or use rig
 
